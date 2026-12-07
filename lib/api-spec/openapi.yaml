@@ -3,20 +3,29 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Sustainers multi-mosque fundraising platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: public
+    description: Public organization, mission, scene, and impact data
+  - name: donations
+    description: Simulated donation flow
+  - name: live
+    description: Live presentation display state
+  - name: admin
+    description: Authenticated organization administration
+  - name: Storage
+    description: Object storage upload and serving endpoints.
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +33,808 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ---------------- Public ----------------
+  /orgs:
+    get:
+      operationId: listOrganizations
+      tags: [public]
+      summary: List active organizations on the platform
+      responses:
+        "200":
+          description: Organizations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrganizationSummary"
+  /orgs/{orgSlug}:
+    get:
+      operationId: getOrganization
+      tags: [public]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /orgs/{orgSlug}/campaigns:
+    get:
+      operationId: listCampaigns
+      tags: [public]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Campaigns with derived totals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Campaign"
+  /orgs/{orgSlug}/missions:
+    get:
+      operationId: listMissions
+      tags: [public]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CampaignKind"
+      responses:
+        "200":
+          description: Active missions with derived totals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Mission"
+  /orgs/{orgSlug}/missions/{missionSlug}:
+    get:
+      operationId: getMission
+      tags: [public]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: missionSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Mission detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MissionDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /orgs/{orgSlug}/scene:
+    get:
+      operationId: getScene
+      tags: [public]
+      summary: 3D explorer scene definition (floors, rooms, hotspots, tour)
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Scene
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scene"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /orgs/{orgSlug}/impact:
+    get:
+      operationId: getImpactSummary
+      tags: [public]
+      summary: Public impact dashboard totals derived from confirmed donations
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Impact summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImpactSummary"
+  /orgs/{orgSlug}/donations/recent:
+    get:
+      operationId: listRecentDonations
+      tags: [public]
+      summary: Recent confirmed donations (privacy-safe feed)
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Recent donations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicDonation"
+
+  # ---------------- Donations ----------------
+  /orgs/{orgSlug}/donations:
+    post:
+      operationId: createDonation
+      tags: [donations]
+      summary: Create a pending donation and a demo checkout session
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DonationInput"
+      responses:
+        "201":
+          description: Pending donation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DonationReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /donations/{donationId}:
+    get:
+      operationId: getDonation
+      tags: [donations]
+      summary: Get a donation receipt by its unguessable id
+      parameters:
+        - $ref: "#/components/parameters/DonationId"
+      responses:
+        "200":
+          description: Donation receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DonationReceipt"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /donations/{donationId}/confirm:
+    post:
+      operationId: confirmDonation
+      tags: [donations]
+      summary: Complete the demo checkout (no card data collected)
+      parameters:
+        - $ref: "#/components/parameters/DonationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemoCheckoutInput"
+      responses:
+        "200":
+          description: Donation after checkout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DonationReceipt"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  # ---------------- Live ----------------
+  /orgs/{orgSlug}/live:
+    get:
+      operationId: getLiveState
+      tags: [live]
+      summary: Current presentation display state (poll every few seconds)
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Live state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveState"
+    put:
+      operationId: updateLiveState
+      tags: [live]
+      summary: Presenter control update (requires organization admin)
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveStateUpdate"
+      responses:
+        "200":
+          description: Updated live state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ---------------- Admin ----------------
+  /admin/me:
+    get:
+      operationId: getAdminMe
+      tags: [admin]
+      summary: Signed-in user and their organization memberships
+      responses:
+        "200":
+          description: Admin identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMe"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /admin/orgs/{orgSlug}/claim:
+    post:
+      operationId: claimOrganization
+      tags: [admin]
+      summary: First signed-in user becomes owner when an organization has no members yet
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Membership created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membership"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/orgs/{orgSlug}:
+    patch:
+      operationId: updateOrganization
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationUpdate"
+      responses:
+        "200":
+          description: Updated organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/summary:
+    get:
+      operationId: getAdminSummary
+      tags: [admin]
+      summary: Admin overview metrics including pending/failed counts
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Admin summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/members:
+    get:
+      operationId: listMembers
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: Members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Membership"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: addMember
+      tags: [admin]
+      summary: Grant a role to an email address (activates when that person signs in)
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberInput"
+      responses:
+        "201":
+          description: Membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membership"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/members/{memberId}:
+    delete:
+      operationId: removeMember
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - $ref: "#/components/parameters/IntId"
+      responses:
+        "204":
+          description: Removed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/campaigns:
+    get:
+      operationId: adminListCampaigns
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: All campaigns including inactive
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Campaign"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: createCampaign
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignInput"
+      responses:
+        "201":
+          description: Campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/campaigns/{campaignId}:
+    patch:
+      operationId: updateCampaign
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: campaignId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignUpdate"
+      responses:
+        "200":
+          description: Campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/orgs/{orgSlug}/missions:
+    get:
+      operationId: adminListMissions
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: All missions including inactive
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Mission"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: createMission
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MissionInput"
+      responses:
+        "201":
+          description: Mission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/missions/{missionId}:
+    patch:
+      operationId: updateMission
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: missionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MissionUpdate"
+      responses:
+        "200":
+          description: Mission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mission"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/orgs/{orgSlug}/scene/rooms/{roomId}:
+    patch:
+      operationId: updateRoom
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomUpdate"
+      responses:
+        "200":
+          description: Room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/orgs/{orgSlug}/scene/hotspots:
+    post:
+      operationId: createHotspot
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HotspotInput"
+      responses:
+        "201":
+          description: Hotspot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hotspot"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/scene/hotspots/{hotspotId}:
+    patch:
+      operationId: updateHotspot
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: hotspotId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HotspotUpdate"
+      responses:
+        "200":
+          description: Hotspot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hotspot"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteHotspot
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: hotspotId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/donations:
+    get:
+      operationId: adminListDonations
+      tags: [admin]
+      summary: Full donation history with filters (paginated)
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DonationStatus"
+        - name: missionId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: frequency
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DonationFrequency"
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: Donation page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DonationPage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/donations/export.csv:
+    get:
+      operationId: exportDonationsCsv
+      tags: [admin]
+      summary: CSV export of all donations (download via plain link; cookies authenticate)
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/orgs/{orgSlug}/donations/{donationId}:
+    patch:
+      operationId: updateDonationStatus
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/OrgSlug"
+        - $ref: "#/components/parameters/DonationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DonationStatusUpdate"
+      responses:
+        "200":
+          description: Donation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDonation"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------------- Storage ----------------
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload (organization admins only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          description: Failed to generate upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /storage/public-objects/{filePath}:
+    get:
+      tags: [Storage]
+      operationId: getPublicObject
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
+  parameters:
+    OrgSlug:
+      name: orgSlug
+      in: path
+      required: true
+      schema:
+        type: string
+    DonationId:
+      name: donationId
+      in: path
+      required: true
+      schema:
+        type: string
+    IntId:
+      name: memberId
+      in: path
+      required: true
+      schema:
+        type: integer
+  responses:
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: Not signed in
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: Not an admin of this organization
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +843,521 @@ components:
           type: string
       required:
         - status
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
 
+    CampaignKind:
+      type: string
+      enum: [operating, capital]
+    DonationFrequency:
+      type: string
+      enum: [one_time, monthly]
+    DonationStatus:
+      type: string
+      enum: [pending, confirmed, failed, refunded]
+    MemberRole:
+      type: string
+      enum: [owner, admin, editor, presenter]
+    LiveMode:
+      type: string
+      enum: [overview, mission, goal, thank_you, tour, message]
+
+    OrganizationSummary:
+      type: object
+      required: [id, slug, name, shortName, city, state, tagline, isFeatured, isDemoData]
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        shortName: { type: string }
+        city: { type: string }
+        state: { type: string }
+        tagline: { type: string }
+        heroImageUrl: { type: ["string", "null"] }
+        isFeatured: { type: boolean }
+        isDemoData: { type: boolean, description: "True when campaign figures are demo values, not real finances" }
+    Organization:
+      allOf:
+        - $ref: "#/components/schemas/OrganizationSummary"
+        - type: object
+          required: [description, address, sceneDisclaimer, demoDisclaimer]
+          properties:
+            description: { type: string }
+            address: { type: string }
+            websiteUrl: { type: ["string", "null"] }
+            logoUrl: { type: ["string", "null"] }
+            sceneDisclaimer: { type: string, description: "Notice that the 3D model is an approximation" }
+            demoDisclaimer: { type: string }
+    OrganizationUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        shortName: { type: string, minLength: 1 }
+        tagline: { type: string }
+        description: { type: string }
+        address: { type: string }
+        websiteUrl: { type: ["string", "null"] }
+        heroImageUrl: { type: ["string", "null"] }
+        logoUrl: { type: ["string", "null"] }
+        sceneDisclaimer: { type: string }
+        demoDisclaimer: { type: string }
+        isDemoData: { type: boolean }
+
+    Campaign:
+      type: object
+      required: [id, organizationId, slug, name, kind, description, goalCents, raisedCents, donorCount, isActive, missionCount]
+      properties:
+        id: { type: integer }
+        organizationId: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/CampaignKind" }
+        description: { type: string }
+        goalCents: { type: integer }
+        raisedCents: { type: integer, description: "Sum of confirmed donations; never includes annualized projections" }
+        donorCount: { type: integer }
+        missionCount: { type: integer }
+        isActive: { type: boolean }
+        startsAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+    CampaignInput:
+      type: object
+      required: [slug, name, kind]
+      properties:
+        slug: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1 }
+        kind: { $ref: "#/components/schemas/CampaignKind" }
+        description: { type: string }
+        isActive: { type: boolean }
+        startsAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+    CampaignUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        isActive: { type: boolean }
+        startsAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+
+    Mission:
+      type: object
+      required: [id, organizationId, campaignId, campaignName, kind, slug, title, summary, description, icon, goalCents, raisedCents, baselineRaisedCents, donorCount, monthlyDonorCount, sortOrder, isActive, isDemo, impactStatements, roomKeys]
+      properties:
+        id: { type: integer }
+        organizationId: { type: integer }
+        campaignId: { type: integer }
+        campaignName: { type: string }
+        kind: { $ref: "#/components/schemas/CampaignKind" }
+        slug: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        description: { type: string }
+        icon: { type: string, description: "Lucide icon name" }
+        imageUrl: { type: ["string", "null"] }
+        goalCents: { type: integer }
+        raisedCents: { type: integer, description: "Sum of confirmed donations for this mission" }
+        baselineRaisedCents: { type: integer, description: "Portion of raisedCents from seeded demo records" }
+        donorCount: { type: integer }
+        monthlyDonorCount: { type: integer }
+        sortOrder: { type: integer }
+        isActive: { type: boolean }
+        isDemo: { type: boolean }
+        impactStatements:
+          type: array
+          items: { type: string }
+        roomKeys:
+          type: array
+          description: Scene rooms linked to this mission
+          items: { type: string }
+    MissionDetail:
+      allOf:
+        - $ref: "#/components/schemas/Mission"
+        - type: object
+          required: [recentDonations, rooms]
+          properties:
+            recentDonations:
+              type: array
+              items:
+                $ref: "#/components/schemas/PublicDonation"
+            rooms:
+              type: array
+              items:
+                $ref: "#/components/schemas/Room"
+    MissionInput:
+      type: object
+      required: [campaignId, slug, title, summary, goalCents]
+      properties:
+        campaignId: { type: integer }
+        slug: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
+        summary: { type: string }
+        description: { type: string }
+        icon: { type: string }
+        imageUrl: { type: ["string", "null"] }
+        goalCents: { type: integer, minimum: 0 }
+        sortOrder: { type: integer }
+        isActive: { type: boolean }
+        isDemo: { type: boolean }
+        impactStatements:
+          type: array
+          items: { type: string }
+    MissionUpdate:
+      type: object
+      properties:
+        campaignId: { type: integer }
+        title: { type: string, minLength: 1 }
+        summary: { type: string }
+        description: { type: string }
+        icon: { type: string }
+        imageUrl: { type: ["string", "null"] }
+        goalCents: { type: integer, minimum: 0 }
+        sortOrder: { type: integer }
+        isActive: { type: boolean }
+        isDemo: { type: boolean }
+        impactStatements:
+          type: array
+          items: { type: string }
+
+    Vec3:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items: { type: number }
+    Floor:
+      type: object
+      required: [key, label, level, elevation, height]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        level: { type: integer }
+        elevation: { type: number }
+        height: { type: number }
+    Room:
+      type: object
+      required: [id, key, floorKey, label, description, isProvisional, position, size, color, missionId, missionSlug, openToBelow]
+      properties:
+        id: { type: integer }
+        key: { type: string }
+        floorKey: { type: string }
+        label: { type: string }
+        description: { type: string }
+        isProvisional: { type: boolean, description: "Use/label not yet confirmed by IAA" }
+        openToBelow: { type: boolean }
+        position: { $ref: "#/components/schemas/Vec3" }
+        size: { $ref: "#/components/schemas/Vec3" }
+        color: { type: string }
+        missionId: { type: ["integer", "null"] }
+        missionSlug: { type: ["string", "null"] }
+    RoomUpdate:
+      type: object
+      properties:
+        label: { type: string, minLength: 1 }
+        description: { type: string }
+        isProvisional: { type: boolean }
+        missionId: { type: ["integer", "null"] }
+        color: { type: string }
+    Hotspot:
+      type: object
+      required: [id, label, description, position, roomKey, missionId, missionSlug, sortOrder]
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        description: { type: string }
+        position: { $ref: "#/components/schemas/Vec3" }
+        roomKey: { type: ["string", "null"] }
+        missionId: { type: ["integer", "null"] }
+        missionSlug: { type: ["string", "null"] }
+        sortOrder: { type: integer }
+    HotspotInput:
+      type: object
+      required: [label, position]
+      properties:
+        label: { type: string, minLength: 1 }
+        description: { type: string }
+        position: { $ref: "#/components/schemas/Vec3" }
+        roomKey: { type: ["string", "null"] }
+        missionId: { type: ["integer", "null"] }
+        sortOrder: { type: integer }
+    HotspotUpdate:
+      type: object
+      properties:
+        label: { type: string, minLength: 1 }
+        description: { type: string }
+        position: { $ref: "#/components/schemas/Vec3" }
+        roomKey: { type: ["string", "null"] }
+        missionId: { type: ["integer", "null"] }
+        sortOrder: { type: integer }
+    TourStop:
+      type: object
+      required: [id, order, title, narration, cameraPosition, cameraTarget, mode, floorKey, roomKey, missionSlug]
+      properties:
+        id: { type: integer }
+        order: { type: integer }
+        title: { type: string }
+        narration: { type: string }
+        cameraPosition: { $ref: "#/components/schemas/Vec3" }
+        cameraTarget: { $ref: "#/components/schemas/Vec3" }
+        mode: { type: string, enum: [exterior, interior] }
+        floorKey: { type: ["string", "null"] }
+        roomKey: { type: ["string", "null"] }
+        missionSlug: { type: ["string", "null"] }
+    Scene:
+      type: object
+      required: [organizationSlug, name, disclaimer, modelUrl, footprint, floors, rooms, hotspots, tour]
+      properties:
+        organizationSlug: { type: string }
+        name: { type: string }
+        disclaimer: { type: string }
+        modelUrl: { type: ["string", "null"], description: "Optional uploaded GLB; procedural model used when null" }
+        footprint:
+          type: object
+          required: [width, depth]
+          properties:
+            width: { type: number }
+            depth: { type: number }
+        floors:
+          type: array
+          items: { $ref: "#/components/schemas/Floor" }
+        rooms:
+          type: array
+          items: { $ref: "#/components/schemas/Room" }
+        hotspots:
+          type: array
+          items: { $ref: "#/components/schemas/Hotspot" }
+        tour:
+          type: array
+          items: { $ref: "#/components/schemas/TourStop" }
+
+    MissionProgress:
+      type: object
+      required: [missionId, slug, title, icon, kind, goalCents, raisedCents, donorCount, percent]
+      properties:
+        missionId: { type: integer }
+        slug: { type: string }
+        title: { type: string }
+        icon: { type: string }
+        kind: { $ref: "#/components/schemas/CampaignKind" }
+        goalCents: { type: integer }
+        raisedCents: { type: integer }
+        donorCount: { type: integer }
+        percent: { type: number }
+    DailyTotal:
+      type: object
+      required: [date, amountCents, count]
+      properties:
+        date: { type: string, format: date }
+        amountCents: { type: integer }
+        count: { type: integer }
+    ImpactSummary:
+      type: object
+      required: [organizationSlug, isDemoData, operating, capital, donorCount, donationCount, monthlyDonorCount, monthlyRecurringCents, annualizedRecurringCents, missions, daily, lastDonationAt]
+      properties:
+        organizationSlug: { type: string }
+        isDemoData: { type: boolean }
+        operating:
+          $ref: "#/components/schemas/GoalTotals"
+        capital:
+          $ref: "#/components/schemas/GoalTotals"
+        donorCount: { type: integer }
+        donationCount: { type: integer }
+        monthlyDonorCount: { type: integer }
+        monthlyRecurringCents: { type: integer, description: "Sum of active monthly pledge amounts (per month)" }
+        annualizedRecurringCents: { type: integer, description: "Projected yearly value of monthly pledges; NOT money received" }
+        missions:
+          type: array
+          items: { $ref: "#/components/schemas/MissionProgress" }
+        daily:
+          type: array
+          description: Confirmed totals for the last 30 days
+          items: { $ref: "#/components/schemas/DailyTotal" }
+        lastDonationAt: { type: ["string", "null"], format: date-time }
+    GoalTotals:
+      type: object
+      required: [goalCents, raisedCents, percent, missionCount]
+      properties:
+        goalCents: { type: integer }
+        raisedCents: { type: integer }
+        percent: { type: number }
+        missionCount: { type: integer }
+
+    PublicDonation:
+      type: object
+      required: [id, displayName, amountCents, frequency, missionTitle, missionSlug, createdAt]
+      properties:
+        id: { type: string }
+        displayName: { type: string, description: "Donor first name or 'Anonymous'" }
+        amountCents: { type: integer }
+        frequency: { $ref: "#/components/schemas/DonationFrequency" }
+        missionTitle: { type: string }
+        missionSlug: { type: string }
+        message: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    DonationInput:
+      type: object
+      required: [missionId, amountCents, frequency, isAnonymous]
+      properties:
+        missionId: { type: integer }
+        amountCents: { type: integer, minimum: 100, maximum: 100000000 }
+        frequency: { $ref: "#/components/schemas/DonationFrequency" }
+        isAnonymous: { type: boolean }
+        donorName: { type: string }
+        donorEmail: { type: string, format: email }
+        message: { type: string, maxLength: 280 }
+    DemoCheckoutInput:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [succeed, fail]
+          description: Demo provider outcome; no card data is ever collected
+    DonationReceipt:
+      type: object
+      required: [id, organizationSlug, missionId, missionSlug, missionTitle, amountCents, frequency, annualizedCents, isAnonymous, donorName, status, provider, createdAt, confirmedAt, isDemo]
+      properties:
+        id: { type: string }
+        organizationSlug: { type: string }
+        missionId: { type: integer }
+        missionSlug: { type: string }
+        missionTitle: { type: string }
+        amountCents: { type: integer }
+        frequency: { $ref: "#/components/schemas/DonationFrequency" }
+        annualizedCents: { type: integer, description: "amount x 12 for monthly; amount for one-time. Display only." }
+        isAnonymous: { type: boolean }
+        donorName: { type: ["string", "null"] }
+        message: { type: ["string", "null"] }
+        status: { $ref: "#/components/schemas/DonationStatus" }
+        provider: { type: string }
+        isDemo: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        confirmedAt: { type: ["string", "null"], format: date-time }
+    AdminDonation:
+      type: object
+      required: [id, missionId, missionTitle, amountCents, frequency, annualizedCents, isAnonymous, donorName, donorEmail, status, provider, providerRef, isSeed, createdAt, confirmedAt]
+      properties:
+        id: { type: string }
+        missionId: { type: integer }
+        missionTitle: { type: string }
+        amountCents: { type: integer }
+        frequency: { $ref: "#/components/schemas/DonationFrequency" }
+        annualizedCents: { type: integer }
+        isAnonymous: { type: boolean }
+        donorName: { type: ["string", "null"] }
+        donorEmail: { type: ["string", "null"] }
+        message: { type: ["string", "null"] }
+        status: { $ref: "#/components/schemas/DonationStatus" }
+        provider: { type: string }
+        providerRef: { type: ["string", "null"] }
+        isSeed: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        confirmedAt: { type: ["string", "null"], format: date-time }
+    DonationPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminDonation" }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    DonationStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/DonationStatus" }
+
+    LiveState:
+      type: object
+      required: [organizationSlug, mode, missionSlug, headline, message, showDonorFeed, showQrCode, version, updatedAt]
+      properties:
+        organizationSlug: { type: string }
+        mode: { $ref: "#/components/schemas/LiveMode" }
+        missionSlug: { type: ["string", "null"] }
+        headline: { type: ["string", "null"] }
+        message: { type: ["string", "null"] }
+        showDonorFeed: { type: boolean }
+        showQrCode: { type: boolean }
+        tourStopIndex: { type: ["integer", "null"] }
+        version: { type: integer, description: "Increments on every presenter change" }
+        updatedAt: { type: string, format: date-time }
+    LiveStateUpdate:
+      type: object
+      properties:
+        mode: { $ref: "#/components/schemas/LiveMode" }
+        missionSlug: { type: ["string", "null"] }
+        headline: { type: ["string", "null"] }
+        message: { type: ["string", "null"] }
+        showDonorFeed: { type: boolean }
+        showQrCode: { type: boolean }
+        tourStopIndex: { type: ["integer", "null"] }
+
+    Membership:
+      type: object
+      required: [id, organizationId, organizationSlug, organizationName, email, role, status, createdAt]
+      properties:
+        id: { type: integer }
+        organizationId: { type: integer }
+        organizationSlug: { type: string }
+        organizationName: { type: string }
+        email: { type: string }
+        userId: { type: ["string", "null"] }
+        role: { $ref: "#/components/schemas/MemberRole" }
+        status: { type: string, enum: [invited, active] }
+        createdAt: { type: string, format: date-time }
+    MemberInput:
+      type: object
+      required: [email, role]
+      properties:
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/MemberRole" }
+    AdminMe:
+      type: object
+      required: [userId, email, memberships, claimableOrganizations]
+      properties:
+        userId: { type: string }
+        email: { type: ["string", "null"] }
+        memberships:
+          type: array
+          items: { $ref: "#/components/schemas/Membership" }
+        claimableOrganizations:
+          type: array
+          description: Organizations with no members yet that this user may claim as owner
+          items: { $ref: "#/components/schemas/OrganizationSummary" }
+    AdminSummary:
+      type: object
+      required: [confirmedCents, confirmedCount, pendingCount, failedCount, refundedCount, refundedCents, last7DaysCents, monthlyRecurringCents, annualizedRecurringCents, topMissions]
+      properties:
+        confirmedCents: { type: integer }
+        confirmedCount: { type: integer }
+        pendingCount: { type: integer }
+        failedCount: { type: integer }
+        refundedCount: { type: integer }
+        refundedCents: { type: integer }
+        last7DaysCents: { type: integer }
+        monthlyRecurringCents: { type: integer }
+        annualizedRecurringCents: { type: integer }
+        topMissions:
+          type: array
+          items: { $ref: "#/components/schemas/MissionProgress" }
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name: { type: string, minLength: 1 }
+        size: { type: integer, minimum: 1 }
+        contentType: { type: string, minLength: 1 }
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL: { type: string, format: uri }
+        objectPath: { type: string }
+        metadata:
+          $ref: "#/components/schemas/UploadUrlRequest"

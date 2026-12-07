@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Sustainers"
+description = "Sustainers is a multi-mosque fundraising platform. The first release features the Islamic Association of Allen (IAA) with an interactive 3D mosque explorer, operating missions, a simulated donation flow, a public impact dashboard, a live presentation display with presenter controls, and an authenticated admin portal."
+version = "1.0.0"
+id = "artifacts/sustainers"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21504
+
+[services.development]
+run = "pnpm --filter @workspace/sustainers run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sustainers", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/sustainers/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21504"
+BASE_PATH = "/"

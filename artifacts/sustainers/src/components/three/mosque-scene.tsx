@@ -1,0 +1,651 @@
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Edges, Html, OrbitControls, useGLTF } from "@react-three/drei";
+import * as THREE from "three";
+import type { Hotspot, Room, Scene } from "@workspace/api-client-react";
+import { assetUrl } from "@/lib/format";
+
+export type Vec3T = [number, number, number];
+export type CameraGoal = { key: string; position: Vec3T; target: Vec3T };
+export type ViewMode = "exterior" | "interior";
+
+const STONE = "#d9c4a0";
+const STONE_DARK = "#b89a6e";
+const BAND = "#a7865a";
+const TILE = "#2b5aa0";
+const TILE_DEEP = "#1d3f78";
+const GLASS = "#25334a";
+const ROOF = "#ece6da";
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/* ---------------- camera ---------------- */
+type Ctl = { target: THREE.Vector3; update: () => void; autoRotate: boolean };
+
+function CameraRig({ goal, instant }: { goal: CameraGoal | null; instant: boolean }) {
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls) as unknown as Ctl | null;
+  const anim = useRef<{ from: THREE.Vector3; to: THREE.Vector3; ft: THREE.Vector3; tt: THREE.Vector3; t: number; lift: number } | null>(null);
+  const goalRef = useRef(goal);
+  goalRef.current = goal;
+  const key = goal?.key;
+  useEffect(() => {
+    const g = goalRef.current;
+    if (!g) return;
+    const from = camera.position.clone();
+    const to = new THREE.Vector3(...g.position);
+    const ft = controls ? controls.target.clone() : new THREE.Vector3();
+    anim.current = { from, to, ft, tt: new THREE.Vector3(...g.target), t: instant ? 1 : 0, lift: Math.min(18, from.distanceTo(to) * 0.18) };
+  }, [key, controls, camera, instant]);
+  useFrame((_, dt) => {
+    const a = anim.current;
+    if (!a) return;
+    a.t = Math.min(1, a.t + dt / 2.4);
+    const e = ease(a.t);
+    camera.position.lerpVectors(a.from, a.to, e);
+    camera.position.y += Math.sin(Math.PI * e) * a.lift;
+    if (controls) {
+      controls.target.lerpVectors(a.ft, a.tt, e);
+      controls.update();
+    } else camera.lookAt(a.tt);
+    if (a.t >= 1) anim.current = null;
+  });
+  return null;
+}
+
+/* ---------------- fading helpers ---------------- */
+function FadeGroup({ factor, children, lift = 0, hideAtZero = true }: { factor: number; children: ReactNode; lift?: number; hideAtZero?: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  const cur = useRef(factor);
+  useLayoutEffect(() => {
+    ref.current?.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m && m.userData.base === undefined) {
+        m.userData.base = m.opacity;
+        m.transparent = true;
+      }
+    });
+  });
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    cur.current += (factor - cur.current) * Math.min(1, dt * 3.2);
+    const f = cur.current;
+    g.position.y = (1 - f) * lift;
+    g.visible = !(hideAtZero && f < 0.01);
+    g.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m && m.userData.base !== undefined) {
+        m.opacity = m.userData.base * f;
+        m.depthWrite = f > 0.9;
+      }
+    });
+  });
+  return <group ref={ref}>{children}</group>;
+}
+
+/* ---------------- instanced helper ---------------- */
+function Instances({ items, geom, color, emissive, metal = 0, rough = 0.8, cast = false }: { items: { p: Vec3T; s: Vec3T; r?: number }[]; geom: "box" | "sphere" | "cyl"; color: string; emissive?: string; metal?: number; rough?: number; cast?: boolean }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const o = new THREE.Object3D();
+    items.forEach((it, i) => {
+      o.position.set(...it.p);
+      o.scale.set(...it.s);
+      o.rotation.set(0, it.r ?? 0, 0);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  }, [items]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow={cast} receiveShadow>
+      {geom === "box" ? <boxGeometry /> : geom === "sphere" ? <sphereGeometry args={[1, 14, 10]} /> : <cylinderGeometry args={[1, 1, 1, 10]} />}
+      <meshStandardMaterial color={color} emissive={emissive ?? "#000"} emissiveIntensity={emissive ? 0.9 : 0} metalness={metal} roughness={rough} />
+    </instancedMesh>
+  );
+}
+
+/* ---------------- procedural exterior ---------------- */
+function Site({ W, D }: { W: number; D: number }) {
+  const lines = useMemo(() => {
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    // front lot (south) and east lot
+    for (let i = -8; i <= 8; i++) out.push({ p: [i * 3.2, 0.02, D / 2 + 22], s: [0.12, 0.02, 5] });
+    for (let i = -8; i <= 8; i++) out.push({ p: [i * 3.2, 0.02, D / 2 + 30], s: [0.12, 0.02, 5] });
+    for (let i = -6; i <= 6; i++) out.push({ p: [W / 2 + 16, 0.02, i * 3.2], s: [5, 0.02, 0.12] });
+    for (let i = -6; i <= 6; i++) out.push({ p: [-W / 2 - 16, 0.02, i * 3.2], s: [5, 0.02, 0.12] });
+    return out;
+  }, [W, D]);
+  const trees = useMemo(() => {
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 34) * Math.PI * 2;
+      const rx = W / 2 + 30 + rnd() * 10;
+      const rz = D / 2 + 38 + rnd() * 8;
+      const s = 2.2 + rnd() * 1.8;
+      out.push({ p: [Math.cos(a) * rx, s + 2.2, Math.sin(a) * rz], s: [s, s * 1.1, s] });
+    }
+    return out;
+  }, [W, D]);
+  const trunks = useMemo(() => trees.map((t) => ({ p: [t.p[0], 1.2, t.p[2]] as Vec3T, s: [0.25, 2.4, 0.25] as Vec3T })), [trees]);
+  const cars = useMemo(() => {
+    const palette = 9;
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    for (let i = 0; i < palette; i++) out.push({ p: [-12 + i * 3.2 + 1.6, 0.7, D / 2 + 22], s: [1.8, 1.3, 4.2] });
+    for (let i = 0; i < 5; i++) out.push({ p: [W / 2 + 16, 0.7, -8 + i * 3.2 * 1.5 + 1.6], s: [4.2, 1.3, 1.8] });
+    return out;
+  }, [W, D]);
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow position={[0, -0.01, 0]}>
+        <circleGeometry args={[Math.max(W, D) * 2.4, 64]} />
+        <meshStandardMaterial color="#7c8a6a" roughness={1} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow position={[0, 0, 4]}>
+        <planeGeometry args={[W + 60, D + 72]} />
+        <meshStandardMaterial color="#8d8b86" roughness={0.95} />
+      </mesh>
+      {/* red fire-lane curb */}
+      <mesh position={[0, 0.06, D / 2 + 14]}>
+        <boxGeometry args={[W + 40, 0.12, 0.3]} />
+        <meshStandardMaterial color="#b3433a" />
+      </mesh>
+      {/* landscaping beds */}
+      <mesh rotation-x={-Math.PI / 2} position={[-W * 0.32, 0.02, D / 2 + 6]} receiveShadow>
+        <planeGeometry args={[W * 0.28, 7]} />
+        <meshStandardMaterial color="#6f8457" />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[W * 0.32, 0.02, D / 2 + 6]} receiveShadow>
+        <planeGeometry args={[W * 0.28, 7]} />
+        <meshStandardMaterial color="#6f8457" />
+      </mesh>
+      <Instances items={lines} geom="box" color="#f2efe6" />
+      <Instances items={trunks} geom="box" color="#5b4632" />
+      <Instances items={trees} geom="sphere" color="#4f6b45" cast />
+      <Instances items={cars} geom="box" color="#6c7787" metal={0.4} rough={0.4} cast />
+    </group>
+  );
+}
+
+function Stairs({ z }: { z: number }) {
+  const steps = [13, 11, 9, 7];
+  return (
+    <group position={[0, 0, z]}>
+      {steps.map((r, i) => (
+        <mesh key={r} position={[0, 0.12 + i * 0.18, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[r, r, 0.24 + i * 0.0, 64, 1, false, -Math.PI / 2, Math.PI]} />
+          <meshStandardMaterial color={i % 2 ? "#a8705c" : "#9c6552"} roughness={0.9} />
+        </mesh>
+      ))}
+      {/* lamp bollards along step edges */}
+      {steps.slice(0, 3).map((r, i) =>
+        Array.from({ length: 9 }).map((_, k) => {
+          const a = -Math.PI / 2 + (k / 8) * Math.PI;
+          return (
+            <mesh key={`${i}-${k}`} position={[Math.sin(a) * (r - 0.3), 0.32 + i * 0.18, Math.cos(a) * (r - 0.3)]}>
+              <sphereGeometry args={[0.09, 8, 6]} />
+              <meshStandardMaterial color="#ffd38a" emissive="#ffb14a" emissiveIntensity={2.2} />
+            </mesh>
+          );
+        }),
+      )}
+    </group>
+  );
+}
+
+function Arcade({ x0, x1, z, h }: { x0: number; x1: number; z: number; h: number }) {
+  const n = Math.max(3, Math.round(Math.abs(x1 - x0) / 3.4));
+  const span = (x1 - x0) / n;
+  const cols = useMemo(() => Array.from({ length: n + 1 }, (_, i) => ({ p: [x0 + i * span, h / 2 - 0.3, z] as Vec3T, s: [0.32, h - 0.6, 0.32] as Vec3T })), [n, span, x0, z, h]);
+  const cx = (x0 + x1) / 2;
+  return (
+    <group>
+      <Instances items={cols} geom="cyl" color="#efe7d8" cast />
+      {Array.from({ length: n }).map((_, i) => (
+        <mesh key={i} position={[x0 + (i + 0.5) * span, h - 1.4, z]} castShadow>
+          <torusGeometry args={[Math.abs(span) / 2 - 0.15, 0.22, 6, 18, Math.PI]} />
+          <meshStandardMaterial color={STONE} roughness={0.85} />
+        </mesh>
+      ))}
+      <mesh position={[cx, h - 0.4, z]} castShadow>
+        <boxGeometry args={[Math.abs(x1 - x0) + 0.6, 1.1, 0.7]} />
+        <meshStandardMaterial color={STONE} roughness={0.85} />
+      </mesh>
+      {/* white porch canopy */}
+      <mesh position={[cx, h + 0.25, z - 1.6]} castShadow>
+        <boxGeometry args={[Math.abs(x1 - x0) + 1, 0.35, 3.8]} />
+        <meshStandardMaterial color="#f1ede4" />
+      </mesh>
+    </group>
+  );
+}
+
+function Dome({ p, r }: { p: Vec3T; r: number }) {
+  return (
+    <group position={p}>
+      <mesh castShadow position={[0, r * 0.25, 0]}>
+        <cylinderGeometry args={[r * 1.08, r * 1.12, r * 0.5, 32]} />
+        <meshStandardMaterial color="#f4efe6" />
+      </mesh>
+      <mesh castShadow position={[0, r * 0.5, 0]}>
+        <sphereGeometry args={[r, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color="#b9c6d6" metalness={0.75} roughness={0.25} />
+      </mesh>
+      {Array.from({ length: 12 }).map((_, i) => (
+        <mesh key={i} position={[0, r * 0.5, 0]} rotation={[0, (i / 12) * Math.PI, 0]}>
+          <torusGeometry args={[r * 1.002, 0.03, 4, 24, Math.PI]} />
+          <meshStandardMaterial color="#8a9ab0" metalness={0.8} roughness={0.3} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Minaret({ p, h }: { p: Vec3T; h: number }) {
+  return (
+    <group position={p}>
+      <mesh castShadow position={[0, h / 2, 0]}>
+        <boxGeometry args={[2.4, h, 2.4]} />
+        <meshStandardMaterial color={STONE} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, h * 0.7, 1.21]}>
+        <boxGeometry args={[0.8, 4, 0.05]} />
+        <meshStandardMaterial color={TILE} />
+      </mesh>
+      <mesh castShadow position={[0, h + 0.3, 0]}>
+        <boxGeometry args={[3, 0.6, 3]} />
+        <meshStandardMaterial color={BAND} />
+      </mesh>
+      <mesh castShadow position={[0, h + 1.6, 0]}>
+        <boxGeometry args={[2.2, 2, 2.2]} />
+        <meshStandardMaterial color={STONE} />
+      </mesh>
+      <mesh castShadow position={[0, h + 3.4, 0]} rotation-y={Math.PI / 4}>
+        <coneGeometry args={[2.1, 2.6, 4]} />
+        <meshStandardMaterial color="#c9d2dc" metalness={0.7} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, h + 4.95, 0]}>
+        <sphereGeometry args={[0.18, 10, 8]} />
+        <meshStandardMaterial color="#e3b35a" metalness={0.9} roughness={0.2} />
+      </mesh>
+    </group>
+  );
+}
+
+function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; shell: number; roof: number }) {
+  const fz = D / 2;
+  const pw = Math.max(8, W * 0.16);
+  const windows = useMemo(() => {
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    const rows = [H * 0.3, H * 0.72];
+    const front = Math.floor((W / 2 - pw / 2 - 2) / 3.6);
+    rows.forEach((y, ri) => {
+      for (let i = 0; i < front; i++) {
+        const x = pw / 2 + 2.6 + i * 3.6;
+        if (ri === 0 && x < W * 0.4) continue; // behind arcade
+        out.push({ p: [x, y, fz + 0.06], s: [1.5, 2.2, 0.1] });
+        out.push({ p: [-x, y, fz + 0.06], s: [1.5, 2.2, 0.1] });
+      }
+      for (let k = -D / 2 + 3; k < D / 2 - 2; k += 3.4) {
+        out.push({ p: [W / 2 + 0.06, y, k], s: [0.1, 2.2, 1.4] });
+        out.push({ p: [-W / 2 - 0.06, y, k], s: [0.1, 2.2, 1.4] });
+      }
+    });
+    return out;
+  }, [W, D, H, fz, pw]);
+  const pilasters = useMemo(() => {
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    for (let k = -D / 2 + 1.5; k < D / 2; k += 6.8) {
+      out.push({ p: [-W / 2 - 0.25, H / 2, k], s: [0.5, H, 0.7] });
+      out.push({ p: [W / 2 + 0.25, H / 2, k], s: [0.5, H, 0.7] });
+    }
+    return out;
+  }, [W, D, H]);
+  const panels = useMemo(() => {
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    for (let x = pw / 2 + 3; x < W / 2 - 2; x += 5.5) {
+      out.push({ p: [x, H - 0.9, fz + 0.32], s: [3.6, 1.1, 0.06] });
+      out.push({ p: [-x, H - 0.9, fz + 0.32], s: [3.6, 1.1, 0.06] });
+    }
+    return out;
+  }, [W, H, fz, pw]);
+  const mech = useMemo(() => {
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 9; i++) out.push({ p: [(rnd() - 0.5) * W * 0.75, H + 0.9, (rnd() - 0.6) * D * 0.7], s: [1.8 + rnd(), 1.4, 1.4 + rnd()] });
+    return out;
+  }, [W, D, H]);
+  const skylights = useMemo(() => {
+    const out: { p: Vec3T; s: Vec3T }[] = [];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) out.push({ p: [-W * 0.38 + i * 3.4, H + 0.35, -D * 0.38 + j * 3.4], s: [1, 0.3, 1] });
+    return out;
+  }, [W, D, H]);
+  return (
+    <group>
+      <FadeGroup factor={shell} hideAtZero={false}>
+        {/* main walls — four slabs so interior is visible when faded */}
+        <mesh castShadow receiveShadow position={[0, H / 2, fz - 0.2]}>
+          <boxGeometry args={[W, H, 0.4]} />
+          <meshStandardMaterial color={STONE} roughness={0.9} />
+        </mesh>
+        <mesh castShadow receiveShadow position={[0, H / 2, -fz + 0.2]}>
+          <boxGeometry args={[W, H, 0.4]} />
+          <meshStandardMaterial color={STONE} roughness={0.9} />
+        </mesh>
+        <mesh castShadow receiveShadow position={[W / 2 - 0.2, H / 2, 0]}>
+          <boxGeometry args={[0.4, H, D]} />
+          <meshStandardMaterial color={STONE} roughness={0.9} />
+        </mesh>
+        <mesh castShadow receiveShadow position={[-W / 2 + 0.2, H / 2, 0]}>
+          <boxGeometry args={[0.4, H, D]} />
+          <meshStandardMaterial color={STONE} roughness={0.9} />
+        </mesh>
+        {/* carved geometric band */}
+        <mesh position={[0, H - 0.9, 0]}>
+          <boxGeometry args={[W + 0.6, 1.8, D + 0.6]} />
+          <meshStandardMaterial color={BAND} roughness={0.95} />
+        </mesh>
+        <mesh position={[0, H * 0.5, 0]}>
+          <boxGeometry args={[W + 0.3, 0.3, D + 0.3]} />
+          <meshStandardMaterial color={STONE_DARK} />
+        </mesh>
+        <Instances items={panels} geom="box" color="#6f5434" />
+        <Instances items={windows} geom="box" color={GLASS} emissive="#ffb766" metal={0.3} rough={0.25} />
+        <Instances items={pilasters} geom="box" color={STONE_DARK} />
+        {/* blue-tiled entrance portal */}
+        <group position={[0, 0, fz]}>
+          <mesh castShadow position={[0, (H + 2) / 2, 1]}>
+            <boxGeometry args={[pw, H + 2, 2]} />
+            <meshStandardMaterial color={TILE} roughness={0.45} metalness={0.1} />
+          </mesh>
+          <mesh position={[0, (H + 2) / 2 - 0.5, 2.02]}>
+            <boxGeometry args={[pw * 0.72, H + 0.6, 0.06]} />
+            <meshStandardMaterial color={TILE_DEEP} roughness={0.4} />
+          </mesh>
+          <mesh position={[0, H * 0.42, 2.08]}>
+            <boxGeometry args={[pw * 0.5, H * 0.84, 0.1]} />
+            <meshStandardMaterial color={STONE} />
+          </mesh>
+          <mesh position={[0, H * 0.62, 2.16]}>
+            <boxGeometry args={[pw * 0.4, 1.1, 0.06]} />
+            <meshStandardMaterial color="#c79a52" metalness={0.5} roughness={0.35} emissive="#7a5520" emissiveIntensity={0.3} />
+          </mesh>
+          <mesh position={[0, 1.6, 2.16]}>
+            <boxGeometry args={[pw * 0.26, 3.2, 0.08]} />
+            <meshStandardMaterial color="#1b2638" emissive="#ffcf8a" emissiveIntensity={0.55} />
+          </mesh>
+        </group>
+        <Arcade x0={pw / 2 + 0.6} x1={W * 0.36} z={fz + 3.6} h={5} />
+        <Arcade x0={-W * 0.36} x1={-pw / 2 - 0.6} z={fz + 3.6} h={5} />
+        <Minaret p={[-W * 0.12, 0, fz * 0.15]} h={H + 9} />
+      </FadeGroup>
+      <FadeGroup factor={roof} lift={14}>
+        <mesh receiveShadow castShadow position={[0, H + 0.1, 0]}>
+          <boxGeometry args={[W - 0.2, 0.3, D - 0.2]} />
+          <meshStandardMaterial color={ROOF} roughness={0.95} />
+        </mesh>
+        <Instances items={mech} geom="box" color="#9aa1a6" metal={0.3} rough={0.6} cast />
+        <Instances items={skylights} geom="box" color="#3a63a8" metal={0.4} rough={0.3} />
+        <Dome p={[0, H + 0.2, fz - 5]} r={3} />
+        <Dome p={[W * 0.22, H + 0.2, -D * 0.22]} r={3.8} />
+        <Dome p={[-W * 0.3, H + 0.2, -D * 0.05]} r={2.6} />
+      </FadeGroup>
+    </group>
+  );
+}
+
+function GlbModel({ url, shell }: { url: string; shell: number }) {
+  const { scene } = useGLTF(url);
+  return (
+    <FadeGroup factor={shell} hideAtZero={false}>
+      <primitive object={scene} />
+    </FadeGroup>
+  );
+}
+
+/* ---------------- rooms ---------------- */
+function RoomVolume({ room, state, onHover, onSelect, showLabel }: { room: Room; state: "idle" | "hover" | "selected" | "dim"; onHover: (k: string | null) => void; onSelect: (k: string) => void; showLabel: boolean }) {
+  const [x, y, z] = room.position as Vec3T;
+  const [w, h, d] = room.size as Vec3T;
+  const op = state === "selected" ? 0.62 : state === "hover" ? 0.5 : state === "dim" ? 0.08 : 0.26;
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+  const voidEdges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(w * 0.98, h * 0.98, d * 0.98)), [w, h, d]);
+  useFrame((_, dt) => {
+    if (matRef.current) matRef.current.opacity += (op - matRef.current.opacity) * Math.min(1, dt * 6);
+  });
+  const handlers = {
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      onHover(room.key);
+      document.body.style.cursor = "pointer";
+    },
+    onPointerOut: () => {
+      onHover(null);
+      document.body.style.cursor = "";
+    },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      onSelect(room.key);
+    },
+  };
+  const edgeColor = state === "selected" ? "#ffd38a" : state === "hover" ? "#fff2d6" : "#f7efe0";
+  return (
+    <group position={[x, y, z]}>
+      {room.openToBelow ? (
+        <>
+          <mesh {...handlers}>
+            <boxGeometry args={[w * 0.98, h * 0.98, d * 0.98]} />
+            <meshStandardMaterial ref={matRef} color={room.color} transparent opacity={0.05} depthWrite={false} />
+          </mesh>
+          {/* gallery railing around the void */}
+          {[
+            [0, -h / 2 + 1.05, d / 2 - 0.05, w, 0.08, 0.08],
+            [0, -h / 2 + 1.05, -d / 2 + 0.05, w, 0.08, 0.08],
+            [w / 2 - 0.05, -h / 2 + 1.05, 0, 0.08, 0.08, d],
+            [-w / 2 + 0.05, -h / 2 + 1.05, 0, 0.08, 0.08, d],
+          ].map((r, i) => (
+            <mesh key={i} position={[r[0], r[1], r[2]]}>
+              <boxGeometry args={[r[3], r[4], r[5]]} />
+              <meshStandardMaterial color="#e3b35a" metalness={0.7} roughness={0.3} />
+            </mesh>
+          ))}
+          <mesh position={[0, -h / 2, 0]} rotation-x={-Math.PI / 2}>
+            <ringGeometry args={[Math.min(w, d) / 2 - 1.2, Math.min(w, d) / 2, 4, 1, Math.PI / 4]} />
+            <meshStandardMaterial color={room.color} transparent opacity={0.4} side={THREE.DoubleSide} />
+          </mesh>
+          <lineSegments geometry={voidEdges}>
+            <lineBasicMaterial color={edgeColor} transparent opacity={0.7} />
+          </lineSegments>
+        </>
+      ) : (
+        <mesh {...handlers}>
+          <boxGeometry args={[w * 0.97, h * 0.96, d * 0.97]} />
+          <meshStandardMaterial ref={matRef} color={room.color} transparent opacity={0.26} depthWrite={false} roughness={0.6} emissive={room.color} emissiveIntensity={state === "selected" ? 0.45 : state === "hover" ? 0.25 : 0.05} />
+          <Edges color={edgeColor} threshold={15} />
+        </mesh>
+      )}
+      {!room.openToBelow && (
+        <mesh position={[0, -h / 2 + 0.03, 0]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[w * 0.95, d * 0.95]} />
+          <meshStandardMaterial color={room.color} transparent opacity={state === "dim" ? 0.15 : 0.55} />
+        </mesh>
+      )}
+      {showLabel && (
+        <Html position={[0, h / 2 + 0.6, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+          <div className="whitespace-nowrap rounded-full border border-white/20 bg-[hsl(218_50%_10%/.82)] px-3 py-1 text-xs text-[hsl(38_40%_94%)] shadow-lg backdrop-blur">
+            {room.label}
+            {room.isProvisional && <span className="ml-2 text-[0.6rem] uppercase tracking-widest text-amber-300/90">Provisional</span>}
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+function HotspotMarker({ h, onClick }: { h: Hotspot; onClick: (h: Hotspot) => void }) {
+  return (
+    <Html position={h.position as Vec3T} center zIndexRange={[30, 0]}>
+      <button
+        onClick={() => onClick(h)}
+        data-testid={`button-hotspot-${h.id}`}
+        className="group relative grid h-7 w-7 place-items-center"
+        aria-label={h.label}
+      >
+        <span className="absolute inset-0 animate-ping rounded-full bg-amber-300/40" />
+        <span className="relative h-3.5 w-3.5 rounded-full border-2 border-white bg-[hsl(33_78%_56%)] shadow-[0_0_0_4px_hsl(33_78%_56%/.25)]" />
+        <span className="pointer-events-none absolute left-8 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[hsl(218_50%_10%/.9)] px-2 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+          {h.label}
+        </span>
+      </button>
+    </Html>
+  );
+}
+
+/* ---------------- public component ---------------- */
+export type MosqueSceneProps = {
+  scene: Scene;
+  mode: ViewMode;
+  roofOff: boolean;
+  floorLevel: number | null; // max visible level when interior
+  selectedRoom: string | null;
+  hoveredRoom: string | null;
+  onHoverRoom?: (k: string | null) => void;
+  onSelectRoom?: (k: string) => void;
+  onHotspot?: (h: Hotspot) => void;
+  goal: CameraGoal | null;
+  autoRotate?: boolean;
+  reducedMotion?: boolean;
+  interactive?: boolean;
+  showHotspots?: boolean;
+};
+
+export function sceneDims(scene: Scene) {
+  const W = scene.footprint?.width || 56;
+  const D = scene.footprint?.depth || 48;
+  const top = scene.floors.reduce((m, f) => Math.max(m, f.elevation + f.height), 0);
+  const H = top || 9;
+  return { W, D, H };
+}
+
+export function defaultGoal(scene: Scene, mode: ViewMode, level?: number | null): CameraGoal {
+  const { W, D, H } = sceneDims(scene);
+  if (mode === "exterior") return { key: `ext-${Date.now()}`, position: [W * 0.85, H * 1.9, D * 1.45], target: [0, H * 0.35, 0] };
+  const f = scene.floors.find((x) => x.level === level) ?? scene.floors[0];
+  const y = f ? f.elevation : 0;
+  return { key: `int-${level}-${Date.now()}`, position: [W * 0.45, y + H * 3.4, D * 1.05], target: [0, y, 0] };
+}
+
+export function roomGoal(room: Room): CameraGoal {
+  const [x, y, z] = room.position as Vec3T;
+  const [w, h, d] = room.size as Vec3T;
+  const r = Math.max(w, d, h);
+  return { key: `room-${room.key}-${Date.now()}`, position: [x + r * 0.7 + 4, y + r * 1.1 + 8, z + r * 1.1 + 8], target: [x, y - h / 4, z] };
+}
+
+function Stage(p: MosqueSceneProps) {
+  const { scene, mode, roofOff, floorLevel, selectedRoom, hoveredRoom } = p;
+  const { W, D, H } = sceneDims(scene);
+  const levelOf = useMemo(() => Object.fromEntries(scene.floors.map((f) => [f.key, f.level])), [scene.floors]);
+  const showRooms = mode === "interior" || roofOff;
+  const visibleRoom = (r: Room) => floorLevel == null || (levelOf[r.floorKey] ?? 1) <= floorLevel;
+  const shell = mode === "interior" ? 0.1 : 1;
+  const roof = roofOff || mode === "interior" ? 0 : 1;
+  const modelUrl = assetUrl(scene.modelUrl);
+  return (
+    <>
+      <color attach="background" args={["#13213a"]} />
+      <fog attach="fog" args={["#1b2a45", 110, 300]} />
+      <hemisphereLight args={["#ffd9a8", "#2a3a58", 0.75]} />
+      <ambientLight intensity={0.25} color="#b8c6e0" />
+      <directionalLight
+        position={[-60, 45, 70]}
+        intensity={2.1}
+        color="#ffb877"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-80}
+        shadow-camera-right={80}
+        shadow-camera-top={80}
+        shadow-camera-bottom={-80}
+      />
+      <directionalLight position={[50, 30, -40]} intensity={0.45} color="#7f9ccf" />
+      <pointLight position={[0, 3, D / 2 + 6]} intensity={40} distance={22} color="#ffc27a" />
+      <Site W={W} D={D} />
+      <Stairs z={D / 2 + 2} />
+      {modelUrl ? (
+        <Suspense fallback={null}>
+          <GlbModel url={modelUrl} shell={shell} />
+        </Suspense>
+      ) : (
+        <Exterior W={W} D={D} H={H} shell={shell} roof={roof} />
+      )}
+      <FadeGroup factor={mode === "interior" ? 1 : 0}>
+        {scene.floors
+          .filter((f) => f.elevation > 0.1 && (floorLevel == null || f.level <= floorLevel))
+          .map((f) => (
+            <mesh key={f.key} position={[0, f.elevation - 0.1, 0]} receiveShadow>
+              <boxGeometry args={[W - 0.8, 0.2, D - 0.8]} />
+              <meshStandardMaterial color="#efe4cf" transparent opacity={0.22} />
+            </mesh>
+          ))}
+        <mesh position={[0, 0.05, 0]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[W - 0.8, D - 0.8]} />
+          <meshStandardMaterial color="#e8dcc4" transparent opacity={0.9} />
+        </mesh>
+      </FadeGroup>
+      {showRooms &&
+        scene.rooms.filter(visibleRoom).map((r) => (
+          <RoomVolume
+            key={r.key}
+            room={r}
+            state={selectedRoom === r.key ? "selected" : hoveredRoom === r.key ? "hover" : selectedRoom ? "dim" : "idle"}
+            onHover={(k) => p.interactive !== false && p.onHoverRoom?.(k)}
+            onSelect={(k) => p.interactive !== false && p.onSelectRoom?.(k)}
+            showLabel={hoveredRoom === r.key || selectedRoom === r.key}
+          />
+        ))}
+      {p.showHotspots !== false &&
+        scene.hotspots
+          .filter((h) => {
+            if (!h.roomKey) return mode === "exterior" || true;
+            const r = scene.rooms.find((x) => x.key === h.roomKey);
+            return !r || (showRooms && visibleRoom(r));
+          })
+          .map((h) => <HotspotMarker key={h.id} h={h} onClick={(x) => p.onHotspot?.(x)} />)}
+      <OrbitControls
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        autoRotate={!!p.autoRotate}
+        autoRotateSpeed={0.45}
+        maxPolarAngle={Math.PI / 2.08}
+        minDistance={8}
+        maxDistance={220}
+        enabled={p.interactive !== false}
+      />
+      <CameraRig goal={p.goal} instant={!!p.reducedMotion} />
+    </>
+  );
+}
+
+export default function MosqueScene(props: MosqueSceneProps) {
+  const init = props.goal ?? defaultGoal(props.scene, "exterior");
+  const { W, D } = sceneDims(props.scene);
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 1.75]}
+      camera={{ position: [init.position[0] * 1.5, init.position[1] * 1.8, init.position[2] * 1.5], fov: 38, near: 0.5, far: Math.max(W, D) * 12 }}
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      onPointerMissed={() => props.onHoverRoom?.(null)}
+    >
+      <Stage {...props} />
+    </Canvas>
+  );
+}

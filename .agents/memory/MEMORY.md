@@ -1,0 +1,1 @@
+- [Vite duplicate React](vite-duplicate-react.md) — "Invalid hook call" on lazy pages = Vite re-optimizing deps; pre-include heavy lazy deps.
