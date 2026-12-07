@@ -10,7 +10,7 @@
  * Run: pnpm --filter @workspace/scripts run seed
  */
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import {
   campaignsTable,
   db,
@@ -27,6 +27,7 @@ import {
 } from "@workspace/db";
 
 const ORG_SLUG = "iaa";
+const SCENE_LAYOUT_REVISION = 4;
 
 const usd = (dollars: number) => Math.round(dollars * 100);
 
@@ -202,11 +203,23 @@ interface RoomSeed {
   openToBelow?: boolean;
 }
 
-// Meters. Origin at ground center of the building, +x east, +y up, +z south
-// (toward the main entrance and parking). Footprint is 64 m x 44 m.
+// The supplied diagrams have no scale. Map their drawn extents to a 64 m
+// footprint: these are relative layout proportions, not surveyed dimensions.
+// World +x is east/right on the plan, +y is up, and +z is south/down.
 // L1: elevation 0, height 5. L2: elevation 5, height 4.5.
 const L1Y = 2.5;
 const L2Y = 7.25;
+const planRect = (x1: number, z1: number, x2: number, z2: number, floor: "L1" | "L2") => {
+  const l1 = floor === "L1";
+  const cx = l1 ? 508.5 : 535;
+  const cz = l1 ? 524 : 478;
+  const sx = l1 ? 869 : 818;
+  const sz = l1 ? 858 : 934;
+  return {
+    position: [((x1 + x2) / 2 - cx) * 64 / sx, l1 ? L1Y : L2Y, ((z1 + z2) / 2 - cz) * 64 / sz] as Vec3,
+    size: [(x2 - x1) * 64 / sx, l1 ? 5 : 4.5, (z2 - z1) * 64 / sz] as Vec3,
+  };
+};
 const ROOMS: RoomSeed[] = [
   {
     key: "prayer-hall",
@@ -214,8 +227,7 @@ const ROOMS: RoomSeed[] = [
     label: "Main Prayer Hall",
     description:
       "The heart of the masjid, with the mihrab on the qibla wall. Rows of worshippers stand shoulder to shoulder here for daily prayers and Jumu'ah.",
-    position: [-14, L1Y, -6],
-    size: [32, 5, 28],
+    ...planRect(336, 95, 650, 296, "L1"),
     color: "#c9b48a",
     mission: "carpet-maintenance",
     provisional: false,
@@ -223,25 +235,22 @@ const ROOMS: RoomSeed[] = [
   {
     key: "side-room-l1",
     floor: "L1",
-    label: "Multipurpose Side Room",
-    description:
-      "A flexible room beside the entrance used for overflow prayer, meetings, and community gatherings. Exact use is unconfirmed.",
-    position: [-22, L1Y, 15],
-    size: [16, 5, 12],
+    label: "West Annex",
+    description: "An annex directly beside the main prayer hall, as shown on the supplied ground-floor plan.",
+    ...planRect(219, 171, 336, 296, "L1"),
     color: "#d6c4a0",
     mission: "general-operations",
-    provisional: true,
+    provisional: false,
   },
   {
     key: "corridor-l1",
     floor: "L1",
-    label: "Ground Floor Corridor",
-    description: "The main circulation spine connecting the lobby, prayer hall, gym, and classrooms.",
-    position: [0, L1Y, 10],
-    size: [60, 5, 4],
+    label: "Foyer",
+    description: "The central foyer connecting the main prayer hall, gym, and both lobby areas.",
+    ...planRect(336, 296, 650, 403, "L1"),
     color: "#e2d6bc",
-    mission: "cleaning-facility-care",
-    provisional: true,
+    mission: "general-operations",
+    provisional: false,
   },
   {
     key: "gym",
@@ -249,43 +258,37 @@ const ROOMS: RoomSeed[] = [
     label: "Gym and Basketball Court",
     description:
       "A double-height gym used by youth programs, sports nights, and large community events. Heating and cooling here is one of the masjid's largest energy costs.",
-    position: [17, L1Y, -6],
-    size: [26, 5, 28],
+    ...planRect(336, 403, 650, 953, "L1"),
     color: "#b9a37a",
     mission: "heating-cooling",
     provisional: false,
   },
   {
-    key: "classrooms-l1",
+    key: "clinic-l1",
     floor: "L1",
-    label: "Ground Floor Classrooms",
-    description: "A row of small rooms believed to serve weekend school and Qur'an classes. Layout is provisional.",
-    position: [19, L1Y, 16],
-    size: [22, 5, 8],
-    color: "#d8c7a4",
-    mission: "islamic-education",
+    label: "Clinic",
+    description: "Clinic shown in the southeast corner; its angled boundary is represented with an approximate room volume.",
+    ...planRect(650, 646, 943, 904, "L1"),
+    color: "#cbb1ce",
+    mission: null,
     provisional: true,
   },
   {
     key: "wudu",
     floor: "L1",
-    label: "Wudu and Restrooms",
-    description:
-      "Ablution stations and restrooms where worshippers prepare for prayer. Water service and water heating are funded through Water for Wudu.",
-    position: [-10.5, L1Y, 16],
-    size: [7, 5, 8],
+    label: "Bath / Wudu",
+    description: "Bath and wudu facilities shown beside the ground-floor hallway.",
+    ...planRect(650, 468, 758, 576, "L1"),
     color: "#a9c2c9",
     mission: "water-for-wudu",
-    provisional: true,
+    provisional: false,
   },
   {
     key: "lobby",
     floor: "L1",
-    label: "Main Lobby",
-    description:
-      "Through the blue-tiled entrance, the lobby welcomes visitors with shoe racks, notices, and the way into the prayer hall.",
-    position: [0, L1Y, 17],
-    size: [14, 5, 10],
+    label: "Men's Lobby",
+    description: "Men's lobby shown beside the main entrance on the ground-floor plan.",
+    ...planRect(650, 256, 846, 469, "L1"),
     color: "#e6d7b5",
     mission: "general-operations",
     provisional: false,
@@ -294,22 +297,19 @@ const ROOMS: RoomSeed[] = [
     key: "hall-gallery",
     floor: "L2",
     label: "Prayer Hall (Open to Below)",
-    description:
-      "The prayer hall rises through both levels. Its high ceiling and lighting are among the largest electrical loads in the building.",
-    position: [-14, L2Y, -6],
-    size: [32, 4.5, 28],
+    description: "The supplied upper-floor plan labels this area open to below as assumed; that detail remains unconfirmed.",
+    ...planRect(340, 86, 651, 198, "L2"),
     color: "#c9b48a",
     mission: "lighting-electricity",
-    provisional: false,
+    provisional: true,
     openToBelow: true,
   },
   {
     key: "gym-gallery",
     floor: "L2",
     label: "Gym (Open to Below)",
-    description: "The upper volume of the double-height gym, served by rooftop heating and cooling units.",
-    position: [17, L2Y, -6],
-    size: [26, 4.5, 28],
+    description: "The upper-floor plan shows the gym open to the level below.",
+    ...planRect(340, 394, 651, 944, "L2"),
     color: "#b9a37a",
     mission: "heating-cooling",
     provisional: false,
@@ -318,44 +318,260 @@ const ROOMS: RoomSeed[] = [
   {
     key: "corridor-l2",
     floor: "L2",
-    label: "Upper Corridor",
-    description: "Upper-level circulation linking classrooms and side rooms. Layout is provisional.",
-    position: [0, L2Y, 10],
-    size: [60, 4.5, 4],
+    label: "Upper Hallway",
+    description: "Hallway directly between the sisters' prayer area, gym, and upper lobby.",
+    ...planRect(340, 333, 651, 394, "L2"),
     color: "#e2d6bc",
     mission: "cleaning-facility-care",
-    provisional: true,
+    provisional: false,
   },
   {
     key: "upper-classrooms",
     floor: "L2",
-    label: "Upper Classrooms",
-    description: "Upper-level rooms possibly used for classes and halaqas. Use and layout are unconfirmed.",
-    position: [-15, L2Y, 16],
-    size: [30, 4.5, 8],
+    label: "Classrooms",
+    description: "Classrooms shown on the upper-floor plan.",
+    ...planRect(791, 443, 944, 594, "L2"),
     color: "#d8c7a4",
     mission: "islamic-education",
-    provisional: true,
+    provisional: false,
   },
   {
     key: "facilities-l2",
     floor: "L2",
-    label: "Upper Facilities",
-    description: "Possible restrooms and storage on the upper level. Unconfirmed.",
-    position: [4, L2Y, 16],
-    size: [8, 4.5, 8],
-    color: "#a9c2c9",
-    mission: "cleaning-facility-care",
+    label: "Adjacent Space",
+    description: "Space beside the sisters' prayer area; its use is not identified in the plan.",
+    ...planRect(651, 86, 751, 333, "L2"),
+    color: "#d6c4a0",
+    mission: null,
     provisional: true,
   },
   {
     key: "side-rooms-l2",
     floor: "L2",
-    label: "Upper Side Rooms",
-    description: "Possible offices, library, or study rooms. Use is unconfirmed.",
-    position: [19, L2Y, 16],
-    size: [22, 4.5, 8],
+    label: "Classroom Hallway",
+    description: "Narrow hallway shown beside the upper classroom row.",
+    ...planRect(731, 443, 791, 865, "L2"),
     color: "#d6c4a0",
+    mission: "cleaning-facility-care",
+    provisional: false,
+  },
+  {
+    key: "annex-east-l1",
+    floor: "L1",
+    label: "East Annex",
+    description: "An annex beside the main prayer hall, shown on the supplied ground-floor plan.",
+    ...planRect(650, 95, 748, 256, "L1"),
+    color: "#d6c4a0",
+    mission: "general-operations",
+    provisional: false,
+  },
+  {
+    key: "north-service-l1",
+    floor: "L1",
+    label: "Unlabeled Service Room",
+    description: "An enclosed room between the east annex and office; its use is not identified.",
+    ...planRect(748, 95, 830, 256, "L1"),
+    color: "#d6c4a0",
+    mission: null,
+    provisional: true,
+  },
+  {
+    key: "north-office-l1",
+    floor: "L1",
+    label: "Office",
+    description: "Office shown at the northeast end of the ground-floor plan.",
+    ...planRect(830, 95, 943, 256, "L1"),
+    color: "#d8c7a4",
+    mission: "general-operations",
+    provisional: false,
+  },
+  {
+    key: "womens-lobby-l1",
+    floor: "L1",
+    label: "Women's Lobby",
+    description: "Women's lobby shown on the west side of the ground-floor plan.",
+    ...planRect(155, 297, 337, 469, "L1"),
+    color: "#e6d7b5",
+    mission: "general-operations",
+    provisional: false,
+  },
+  {
+    key: "womens-entrance-l1",
+    floor: "L1",
+    label: "Women's Entrance",
+    description: "Separate entrance leading to the women's lobby. Its exterior is shown in the supplied photo.",
+    ...planRect(74, 297, 155, 469, "L1"),
+    color: "#d9c7a3",
+    mission: "general-operations",
+    provisional: false,
+  },
+  {
+    key: "mens-entrance-l1",
+    floor: "L1",
+    label: "Men's Main Entrance",
+    description: "Main entrance leading to the men's lobby.",
+    ...planRect(846, 256, 943, 469, "L1"),
+    color: "#d9c7a3",
+    mission: "general-operations",
+    provisional: false,
+  },
+  {
+    key: "south-office-l1",
+    floor: "L1",
+    label: "Office",
+    description: "Office shown beside the bath / wudu facilities.",
+    ...planRect(841, 468, 943, 576, "L1"),
+    color: "#d8c7a4",
+    mission: "general-operations",
+    provisional: false,
+  },
+  {
+    key: "service-south-l1",
+    floor: "L1",
+    label: "Unlabeled Service Room",
+    description: "A small enclosed room beside the bath / wudu facilities; its use is not identified.",
+    ...planRect(758, 468, 841, 576, "L1"),
+    color: "#e2d6bc",
+    mission: null,
+    provisional: true,
+  },
+  {
+    key: "hallway-l1",
+    floor: "L1",
+    label: "Hallway",
+    description: "Hallway connecting the service rooms and clinic area.",
+    ...planRect(650, 576, 943, 646, "L1"),
+    color: "#e2d6bc",
+    mission: "cleaning-facility-care",
+    provisional: false,
+  },
+  {
+    key: "sisters-prayer-west-l2",
+    floor: "L2",
+    label: "Sisters' Prayer Area",
+    description: "West extension of the sisters' prayer area shown on the upper-floor plan.",
+    ...planRect(126, 168, 340, 333, "L2"),
+    color: "#a9cdb9",
+    mission: "lighting-electricity",
+    provisional: false,
+  },
+  {
+    key: "sisters-prayer-l2",
+    floor: "L2",
+    label: "Sisters' Prayer Area",
+    description: "Main sisters' prayer area shown below the assumed open-to-below prayer hall.",
+    ...planRect(340, 198, 651, 333, "L2"),
+    color: "#a9cdb9",
+    mission: "lighting-electricity",
+    provisional: false,
+  },
+  {
+    key: "unlabeled-room-l2",
+    floor: "L2",
+    label: "Unlabeled Upper Room",
+    description: "Enclosed room shown on the upper-floor plan; its use is not identified.",
+    ...planRect(751, 86, 832, 333, "L2"),
+    color: "#e2d6bc",
+    mission: null,
+    provisional: true,
+  },
+  {
+    key: "north-room-l2",
+    floor: "L2",
+    label: "Upper Room",
+    description: "Room shown at the north end of the upper-floor plan; use is unspecified.",
+    ...planRect(832, 86, 944, 209, "L2"),
+    color: "#d8c7a4",
+    mission: null,
+    provisional: false,
+  },
+  {
+    key: "east-room-l2",
+    floor: "L2",
+    label: "Upper Room",
+    description: "Room shown on the east side of the upper-floor plan; use is unspecified.",
+    ...planRect(832, 209, 944, 333, "L2"),
+    color: "#d8c7a4",
+    mission: null,
+    provisional: false,
+  },
+  {
+    key: "lobby-l2",
+    floor: "L2",
+    label: "Upper Lobby",
+    description: "Lobby shown on the upper-floor plan.",
+    ...planRect(651, 333, 944, 443, "L2"),
+    color: "#e6d7b5",
+    mission: "general-operations",
+    provisional: false,
+  },
+  {
+    key: "classroom-west-1-l2",
+    floor: "L2",
+    label: "Classroom",
+    description: "Classroom shown on the upper-floor plan.",
+    ...planRect(651, 443, 731, 549, "L2"),
+    color: "#d8c7a4",
+    mission: "islamic-education",
+    provisional: false,
+  },
+  {
+    key: "classroom-west-2-l2",
+    floor: "L2",
+    label: "Classroom",
+    description: "Classroom shown on the upper-floor plan.",
+    ...planRect(651, 549, 731, 655, "L2"),
+    color: "#d8c7a4",
+    mission: "islamic-education",
+    provisional: false,
+  },
+  {
+    key: "classroom-west-3-l2",
+    floor: "L2",
+    label: "Classroom",
+    description: "Classroom shown on the upper-floor plan.",
+    ...planRect(651, 655, 731, 759, "L2"),
+    color: "#d8c7a4",
+    mission: "islamic-education",
+    provisional: false,
+  },
+  {
+    key: "classroom-west-4-l2",
+    floor: "L2",
+    label: "Classroom",
+    description: "Classroom shown on the upper-floor plan.",
+    ...planRect(651, 759, 731, 865, "L2"),
+    color: "#d8c7a4",
+    mission: "islamic-education",
+    provisional: false,
+  },
+  {
+    key: "classroom-east-2-l2",
+    floor: "L2",
+    label: "Classroom",
+    description: "Classroom shown in the east classroom wing.",
+    ...planRect(791, 594, 944, 735, "L2"),
+    color: "#d8c7a4",
+    mission: "islamic-education",
+    provisional: true,
+  },
+  {
+    key: "classroom-east-3-l2",
+    floor: "L2",
+    label: "Classroom",
+    description: "Classroom area narrows along the angled boundary; this rectangular volume is approximate.",
+    ...planRect(791, 735, 944, 800, "L2"),
+    color: "#d8c7a4",
+    mission: "islamic-education",
+    provisional: true,
+  },
+  {
+    key: "classroom-east-4-l2",
+    floor: "L2",
+    label: "Classroom",
+    description: "Classroom area at the bottom of the angled east wing; this rectangular volume is approximate.",
+    ...planRect(791, 800, 884, 865, "L2"),
+    color: "#d8c7a4",
     mission: "islamic-education",
     provisional: true,
   },
@@ -371,28 +587,28 @@ const HOTSPOTS: {
   {
     label: "Mihrab",
     description: "The niche on the qibla wall marking the direction of prayer.",
-    position: [-29, 2.5, -6],
+    position: [-1, 3, -29],
     roomKey: "prayer-hall",
     mission: "carpet-maintenance",
   },
   {
     label: "Prayer hall lighting",
     description: "Chandeliers and fixtures that light every prayer, from Fajr to Isha.",
-    position: [-14, 8.5, -6],
+    position: [-3, 8, -22],
     roomKey: "hall-gallery",
     mission: "lighting-electricity",
   },
   {
     label: "Wudu stations",
     description: "Warm water for ablution, five times a day.",
-    position: [-10.5, 1.2, 16],
+    position: [14, 3, 0],
     roomKey: "wudu",
     mission: "water-for-wudu",
   },
   {
     label: "Rooftop units",
     description: "Mechanical equipment that heats and cools the hall, gym, and classrooms.",
-    position: [12, 10.8, -10],
+    position: [12, 10.8, -8],
     roomKey: null,
     mission: "heating-cooling",
   },
@@ -411,10 +627,31 @@ const HOTSPOTS: {
     mission: "childrens-playground",
   },
   {
+    label: "Women's entrance",
+    description: "The separate entrance shown beside the women's lobby.",
+    position: [-33, 2, -10],
+    roomKey: "womens-entrance-l1",
+    mission: "general-operations",
+  },
+  {
+    label: "Men's main entrance",
+    description: "The main east-side entrance leads directly to the men's lobby.",
+    position: [33, 2, -12],
+    roomKey: "mens-entrance-l1",
+    mission: "general-operations",
+  },
+  {
+    label: "Sisters' prayer area",
+    description: "The sisters' prayer area shown on the upper-floor plan.",
+    position: [-4, 8, -12],
+    roomKey: "sisters-prayer-l2",
+    mission: "lighting-electricity",
+  },
+  {
     label: "Classrooms",
     description: "Where weekend school and Qur'an classes meet.",
-    position: [19, 2.5, 16],
-    roomKey: "classrooms-l1",
+    position: [22, 8, 4],
+    roomKey: "upper-classrooms",
     mission: "islamic-education",
   },
 ];
@@ -442,19 +679,29 @@ const TOUR: {
   },
   {
     title: "The blue entrance",
-    narration: "The tiled entrance and half-round plaza open into the lobby, where every visit begins.",
-    cameraPosition: [10, 6, 40],
-    cameraTarget: [0, 4, 20],
+    narration: "The blue-tiled east-side entrance leads into the men's lobby.",
+    cameraPosition: [48, 8, -12],
+    cameraTarget: [30, 3, -12],
     mode: "exterior",
     floorKey: null,
     roomKey: "lobby",
     missionSlug: "general-operations",
   },
   {
+    title: "The sisters' entrance",
+    narration: "A separate west-side entrance leads directly to the women's lobby.",
+    cameraPosition: [-48, 8, -10],
+    cameraTarget: [-29, 2, -10],
+    mode: "exterior",
+    floorKey: null,
+    roomKey: "womens-entrance-l1",
+    missionSlug: "general-operations",
+  },
+  {
     title: "Wudu before prayer",
     narration: "Before standing for prayer, worshippers make wudu here. Water for Wudu keeps these stations running.",
     cameraPosition: [-4, 14, 30],
-    cameraTarget: [-10.5, 1, 16],
+    cameraTarget: [14, 2.5, 0],
     mode: "interior",
     floorKey: "L1",
     roomKey: "wudu",
@@ -463,8 +710,8 @@ const TOUR: {
   {
     title: "The main prayer hall",
     narration: "Rows face the mihrab on the qibla wall. Carpet care keeps every sajdah clean.",
-    cameraPosition: [4, 22, 18],
-    cameraTarget: [-14, 1, -6],
+    cameraPosition: [10, 22, -2],
+    cameraTarget: [-1, 2.5, -24],
     mode: "interior",
     floorKey: "L1",
     roomKey: "prayer-hall",
@@ -473,18 +720,28 @@ const TOUR: {
   {
     title: "Light from above",
     narration: "The hall rises through both levels. Lighting and electricity power every gathering, from Fajr to late Ramadan nights.",
-    cameraPosition: [-14, 30, 26],
-    cameraTarget: [-14, 6, -6],
+    cameraPosition: [8, 30, -1],
+    cameraTarget: [-3, 7.25, -23],
     mode: "interior",
     floorKey: "L2",
     roomKey: "hall-gallery",
     missionSlug: "lighting-electricity",
   },
   {
+    title: "Sisters' prayer area",
+    narration: "The upper-floor plan includes a separate sisters' prayer area beside the main prayer hall.",
+    cameraPosition: [-19, 18, -1],
+    cameraTarget: [-3, 7.25, -12],
+    mode: "interior",
+    floorKey: "L2",
+    roomKey: "sisters-prayer-l2",
+    missionSlug: "lighting-electricity",
+  },
+  {
     title: "The gym",
     narration: "Youth programs and community events fill the gym. Heating and cooling it is one of the largest monthly costs.",
-    cameraPosition: [34, 22, 18],
-    cameraTarget: [17, 2, -6],
+    cameraPosition: [15, 22, 32],
+    cameraTarget: [-1, 2.5, 12],
     mode: "interior",
     floorKey: "L1",
     roomKey: "gym",
@@ -492,12 +749,12 @@ const TOUR: {
   },
   {
     title: "Classrooms",
-    narration: "Children and adults learn Qur'an and deen here. Room layout on this level is still provisional.",
-    cameraPosition: [26, 20, 36],
-    cameraTarget: [19, 2, 16],
+    narration: "Children and adults learn Qur'an and deen in the classrooms shown on the upper-floor plan.",
+    cameraPosition: [32, 18, 18],
+    cameraTarget: [22, 7.25, 4],
     mode: "interior",
-    floorKey: "L1",
-    roomKey: "classrooms-l1",
+    floorKey: "L2",
+    roomKey: "upper-classrooms",
     missionSlug: "islamic-education",
   },
   {
@@ -578,14 +835,16 @@ async function main() {
           "Demo figures: goals, totals, and donor activity shown here are sample data for this preview and do not represent the Islamic Association of Allen's actual finances.",
         sceneName: "IAA Masjid",
         sceneDisclaimer:
-          "This 3D model is an artistic approximation based on public photos and rough sketches. It is not a survey or architectural drawing. Interior rooms marked provisional are unconfirmed.",
+          "The room layout follows the supplied IAA floor plans. The plans have no scale, so 3D dimensions are illustrative and not a survey. The upper prayer hall opening is marked assumed in the source plan.",
         footprintWidth: 64,
-        footprintDepth: 44,
+        footprintDepth: 64,
+        sceneLayoutRevision: SCENE_LAYOUT_REVISION,
       })
       .returning();
     console.log("Created organization", ORG_SLUG);
   }
   const orgId = org!.id;
+  const needsSceneUpgrade = org!.sceneLayoutRevision < SCENE_LAYOUT_REVISION;
 
   // ---------- Campaigns ----------
   const campaignIds: Record<"operating" | "capital", number> = { operating: 0, capital: 0 };
@@ -643,6 +902,87 @@ async function main() {
   }
 
   // ---------- Scene ----------
+  if (needsSceneUpgrade) {
+    // Apply the supplied plan as a one-time scene revision. Later seed runs
+    // preserve administrator edits instead of resetting geometry again.
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(floorsTable)
+        .values([
+          { organizationId: orgId, key: "L1", label: "Level 1", level: 1, elevation: 0, height: 5 },
+          { organizationId: orgId, key: "L2", label: "Level 2", level: 2, elevation: 5, height: 4.5 },
+        ])
+        .onConflictDoUpdate({
+          target: [floorsTable.organizationId, floorsTable.key],
+          set: { label: sql`excluded.label`, level: sql`excluded.level`, elevation: sql`excluded.elevation`, height: sql`excluded.height` },
+        });
+
+      for (const [i, r] of ROOMS.entries()) {
+        await tx
+          .insert(roomsTable)
+          .values({
+            organizationId: orgId,
+            key: r.key,
+            floorKey: r.floor,
+            label: r.label,
+            description: r.description,
+            isProvisional: r.provisional,
+            openToBelow: r.openToBelow ?? false,
+            position: r.position,
+            size: r.size,
+            color: r.color,
+            missionId: r.mission ? missionIds[r.mission]! : null,
+            sortOrder: (i + 1) * 10,
+          })
+          .onConflictDoUpdate({
+            target: [roomsTable.organizationId, roomsTable.key],
+            set: {
+              floorKey: sql`excluded.floor_key`,
+              label: sql`excluded.label`,
+              description: sql`excluded.description`,
+              isProvisional: sql`excluded.is_provisional`,
+              openToBelow: sql`excluded.open_to_below`,
+              position: sql`excluded.position`,
+              size: sql`excluded.size`,
+              color: sql`excluded.color`,
+              missionId: sql`excluded.mission_id`,
+              sortOrder: sql`excluded.sort_order`,
+            },
+          });
+      }
+      await tx
+        .delete(roomsTable)
+        .where(and(eq(roomsTable.organizationId, orgId), notInArray(roomsTable.key, ROOMS.map((r) => r.key))));
+
+      await tx.delete(hotspotsTable).where(eq(hotspotsTable.organizationId, orgId));
+      await tx.insert(hotspotsTable).values(
+        HOTSPOTS.map((h, i) => ({
+          organizationId: orgId,
+          label: h.label,
+          description: h.description,
+          position: h.position,
+          roomKey: h.roomKey,
+          missionId: h.mission ? missionIds[h.mission]! : null,
+          sortOrder: (i + 1) * 10,
+        })),
+      );
+      await tx.delete(tourStopsTable).where(eq(tourStopsTable.organizationId, orgId));
+      await tx.insert(tourStopsTable).values(
+        TOUR.map((t, i) => ({ organizationId: orgId, order: i, ...t })),
+      );
+      await tx
+        .update(organizationsTable)
+        .set({
+          sceneDisclaimer:
+            "The room layout follows the supplied IAA floor plans. The plans have no scale, so 3D dimensions are illustrative and not a survey. The upper prayer hall opening is marked assumed in the source plan.",
+          footprintWidth: 64,
+          footprintDepth: 64,
+          sceneLayoutRevision: SCENE_LAYOUT_REVISION,
+        })
+        .where(eq(organizationsTable.id, orgId));
+    });
+  }
+
   await db
     .insert(floorsTable)
     .values([

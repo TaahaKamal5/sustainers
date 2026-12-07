@@ -31,6 +31,7 @@ export const organizationsTable = pgTable("organizations", {
   sceneModelUrl: text("scene_model_url"),
   footprintWidth: real("footprint_width").notNull().default(60),
   footprintDepth: real("footprint_depth").notNull().default(40),
+  sceneLayoutRevision: integer("scene_layout_revision").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

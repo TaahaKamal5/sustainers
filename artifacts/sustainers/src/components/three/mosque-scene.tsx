@@ -172,10 +172,10 @@ function Site({ W, D }: { W: number; D: number }) {
   );
 }
 
-function Stairs({ z }: { z: number }) {
+function Stairs({ position, rotationY = 0 }: { position: Vec3T; rotationY?: number }) {
   const steps = [13, 11, 9, 7];
   return (
-    <group position={[0, 0, z]}>
+    <group position={position} rotation-y={rotationY}>
       {steps.map((r, i) => (
         <mesh key={r} position={[0, 0.12 + i * 0.18, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[r, r, 0.24 + i * 0.0, 64, 1, false, -Math.PI / 2, Math.PI]} />
@@ -358,8 +358,35 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
         <Instances items={panels} geom="box" color="#6f5434" />
         <Instances items={windows} geom="box" color={GLASS} emissive="#ffb766" metal={0.3} rough={0.25} />
         <Instances items={pilasters} geom="box" color={STONE_DARK} />
+        {/* Separate west-side women's entrance, placed from the supplied photo. */}
+        <group position={[-W / 2, 0, -10]}>
+          <mesh position={[-0.28, 1.65, 0]} castShadow>
+            <boxGeometry args={[0.16, 3.3, 3.1]} />
+            <meshStandardMaterial color="#253244" roughness={0.65} />
+          </mesh>
+          <mesh position={[-0.4, 1.5, 0]}>
+            <boxGeometry args={[0.08, 2.85, 2.35]} />
+            <meshStandardMaterial color="#d9c4a0" roughness={0.8} />
+          </mesh>
+          <mesh position={[-0.95, 3.35, 0]} castShadow>
+            <boxGeometry args={[2.5, 0.28, 4.4]} />
+            <meshStandardMaterial color="#202b3a" roughness={0.85} />
+          </mesh>
+          {[-1.25, 1.25].map((z) => (
+            <mesh key={z} position={[-0.65, 2.95, z]} rotation-z={0.45}>
+              <boxGeometry args={[0.12, 0.12, 1.1]} />
+              <meshStandardMaterial color="#202b3a" />
+            </mesh>
+          ))}
+          {[0.18, 0.38].map((y, i) => (
+            <mesh key={y} position={[-1.0 - i * 0.55, y, 0]} castShadow>
+              <boxGeometry args={[0.9, 0.25, 3.5 - i * 0.35]} />
+              <meshStandardMaterial color={i === 0 ? "#d8c6a8" : "#b9a783"} />
+            </mesh>
+          ))}
+        </group>
         {/* blue-tiled entrance portal */}
-        <group position={[0, 0, fz]}>
+        <group position={[W / 2, 0, -12]} rotation-y={Math.PI / 2}>
           <mesh castShadow position={[0, (H + 2) / 2, 1]}>
             <boxGeometry args={[pw, H + 2, 2]} />
             <meshStandardMaterial color={TILE} roughness={0.45} metalness={0.1} />
@@ -606,7 +633,7 @@ function Stage(p: MosqueSceneProps) {
       <directionalLight position={[50, 30, -40]} intensity={0.45} color="#7f9ccf" />
       <pointLight position={[0, 3, D / 2 + 6]} intensity={40} distance={22} color="#ffc27a" />
       <Site W={W} D={D} />
-      <Stairs z={D / 2 + 2} />
+      <Stairs position={[W / 2 + 2, 0, -12]} rotationY={Math.PI / 2} />
       {modelUrl ? (
         <Suspense fallback={null}>
           <GlbModel url={modelUrl} shell={shell} />

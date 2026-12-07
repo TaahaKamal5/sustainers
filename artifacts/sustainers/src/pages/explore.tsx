@@ -279,6 +279,39 @@ export default function ExplorePage() {
                     {r.isProvisional && <span className="ml-auto text-[0.55rem] uppercase tracking-widest text-amber-300/80">prov.</span>}
                   </button>
                 ))}
+              {scene.hotspots.length > 0 && (
+                <>
+                  <div className="eyebrow px-2 pb-1 pt-3 text-white/45">Hotspots</div>
+                  {scene.hotspots.map((h) => (
+                    <button
+                      key={h.id}
+                      onClick={() => {
+                        setHoveredHotspot(null);
+                        if (h.roomKey) {
+                          focusRoom(h.roomKey);
+                        } else {
+                          setHotspot(h);
+                          setMode("exterior");
+                          setRoofOff(false);
+                          setLevel(null);
+                          setSelected(null);
+                          setGoal({
+                            key: `hotspot-${h.id}-${Date.now()}`,
+                            position: [h.position[0] + 12, h.position[1] + 8, h.position[2] + 12],
+                            target: h.position as [number, number, number],
+                          });
+                        }
+                      }}
+                      onMouseEnter={() => setHoveredHotspot(h)}
+                      onMouseLeave={() => setHoveredHotspot(null)}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-white/70 transition hover:bg-white/5 hover:text-white"
+                    >
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-300" />
+                      <span className="truncate">{h.label}</span>
+                    </button>
+                  ))}
+                </>
+              )}
             </div>
             {tour.length > 0 && tourIdx == null && (
               <button onClick={() => { applyStop(0); setPlaying(true); }} data-testid="button-start-tour" className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent py-3 text-sm font-semibold text-accent-foreground shadow-[0_12px_30px_-12px_hsl(33_78%_50%)]">
