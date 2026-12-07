@@ -1,1 +1,2 @@
 - [Vite duplicate React](vite-duplicate-react.md) — "Invalid hook call" on lazy pages = Vite re-optimizing deps; pre-include heavy lazy deps.
+- [R3F DOM overlays](r3f-dom-overlays.md) — avoid Drei `Html` for many dynamic markers; scene-native meshes plus React UI overlays prevent renderer unmount warnings.

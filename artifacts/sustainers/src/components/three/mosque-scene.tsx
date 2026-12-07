@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { Edges, Html, OrbitControls, useGLTF } from "@react-three/drei";
+import { Edges, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import type { Hotspot, Room, Scene } from "@workspace/api-client-react";
 import { assetUrl } from "@/lib/format";
@@ -410,7 +410,7 @@ function GlbModel({ url, shell }: { url: string; shell: number }) {
 }
 
 /* ---------------- rooms ---------------- */
-function RoomVolume({ room, state, onHover, onSelect, showLabel }: { room: Room; state: "idle" | "hover" | "selected" | "dim"; onHover: (k: string | null) => void; onSelect: (k: string) => void; showLabel: boolean }) {
+function RoomVolume({ room, state, onHover, onSelect }: { room: Room; state: "idle" | "hover" | "selected" | "dim"; onHover: (k: string | null) => void; onSelect: (k: string) => void }) {
   const [x, y, z] = room.position as Vec3T;
   const [w, h, d] = room.size as Vec3T;
   const op = state === "selected" ? 0.62 : state === "hover" ? 0.5 : state === "dim" ? 0.08 : 0.26;
@@ -476,34 +476,62 @@ function RoomVolume({ room, state, onHover, onSelect, showLabel }: { room: Room;
           <meshStandardMaterial color={room.color} transparent opacity={state === "dim" ? 0.15 : 0.55} />
         </mesh>
       )}
-      {showLabel && (
-        <Html position={[0, h / 2 + 0.6, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-          <div className="whitespace-nowrap rounded-full border border-white/20 bg-[hsl(218_50%_10%/.82)] px-3 py-1 text-xs text-[hsl(38_40%_94%)] shadow-lg backdrop-blur">
-            {room.label}
-            {room.isProvisional && <span className="ml-2 text-[0.6rem] uppercase tracking-widest text-amber-300/90">Provisional</span>}
-          </div>
-        </Html>
-      )}
     </group>
   );
 }
 
-function HotspotMarker({ h, onClick }: { h: Hotspot; onClick: (h: Hotspot) => void }) {
+function HotspotMarker({
+  h,
+  onClick,
+  onHover,
+}: {
+  h: Hotspot;
+  onClick: (h: Hotspot) => void;
+  onHover?: (h: Hotspot | null) => void;
+}) {
+  const pulseRef = useRef<THREE.Mesh>(null);
+  const hoverRef = useRef(false);
+  useFrame((state) => {
+    if (!pulseRef.current) return;
+    const pulse = 1 + Math.sin(state.clock.elapsedTime * 2.8) * 0.12;
+    const scale = hoverRef.current ? 1.32 : pulse;
+    pulseRef.current.scale.setScalar(scale);
+  });
   return (
-    <Html position={h.position as Vec3T} center zIndexRange={[30, 0]}>
-      <button
-        onClick={() => onClick(h)}
-        data-testid={`button-hotspot-${h.id}`}
-        className="group relative grid h-7 w-7 place-items-center"
-        aria-label={h.label}
+    <group position={h.position as Vec3T}>
+      <mesh
+        ref={pulseRef}
+        onPointerOver={(event) => {
+          event.stopPropagation();
+          hoverRef.current = true;
+          document.body.style.cursor = "pointer";
+          onHover?.(h);
+        }}
+        onPointerOut={(event) => {
+          event.stopPropagation();
+          hoverRef.current = false;
+          document.body.style.cursor = "";
+          onHover?.(null);
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClick(h);
+        }}
       >
-        <span className="absolute inset-0 animate-ping rounded-full bg-amber-300/40" />
-        <span className="relative h-3.5 w-3.5 rounded-full border-2 border-white bg-[hsl(33_78%_56%)] shadow-[0_0_0_4px_hsl(33_78%_56%/.25)]" />
-        <span className="pointer-events-none absolute left-8 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[hsl(218_50%_10%/.9)] px-2 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100">
-          {h.label}
-        </span>
-      </button>
-    </Html>
+        <sphereGeometry args={[0.42, 20, 16]} />
+        <meshStandardMaterial
+          color="#f1ad4e"
+          emissive="#f1ad4e"
+          emissiveIntensity={1.35}
+          roughness={0.28}
+          metalness={0.12}
+        />
+      </mesh>
+      <mesh raycast={() => null}>
+        <sphereGeometry args={[0.68, 20, 16]} />
+        <meshBasicMaterial color="#f1ad4e" transparent opacity={0.16} depthWrite={false} />
+      </mesh>
+    </group>
   );
 }
 
@@ -518,6 +546,7 @@ export type MosqueSceneProps = {
   onHoverRoom?: (k: string | null) => void;
   onSelectRoom?: (k: string) => void;
   onHotspot?: (h: Hotspot) => void;
+  onHoverHotspot?: (h: Hotspot | null) => void;
   goal: CameraGoal | null;
   autoRotate?: boolean;
   reducedMotion?: boolean;
@@ -607,7 +636,6 @@ function Stage(p: MosqueSceneProps) {
             state={selectedRoom === r.key ? "selected" : hoveredRoom === r.key ? "hover" : selectedRoom ? "dim" : "idle"}
             onHover={(k) => p.interactive !== false && p.onHoverRoom?.(k)}
             onSelect={(k) => p.interactive !== false && p.onSelectRoom?.(k)}
-            showLabel={hoveredRoom === r.key || selectedRoom === r.key}
           />
         ))}
       {p.showHotspots !== false &&
@@ -617,7 +645,14 @@ function Stage(p: MosqueSceneProps) {
             const r = scene.rooms.find((x) => x.key === h.roomKey);
             return !r || (showRooms && visibleRoom(r));
           })
-          .map((h) => <HotspotMarker key={h.id} h={h} onClick={(x) => p.onHotspot?.(x)} />)}
+          .map((h) => (
+            <HotspotMarker
+              key={h.id}
+              h={h}
+              onClick={(x) => p.onHotspot?.(x)}
+              onHover={(x) => p.onHoverHotspot?.(x)}
+            />
+          ))}
       <OrbitControls
         makeDefault
         enableDamping

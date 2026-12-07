@@ -33,6 +33,7 @@ export default function ExplorePage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [hotspot, setHotspot] = useState<Hotspot | null>(null);
+  const [hoveredHotspot, setHoveredHotspot] = useState<Hotspot | null>(null);
   const [goal, setGoal] = useState<CameraGoal | null>(null);
   const [tourIdx, setTourIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -176,12 +177,29 @@ export default function ExplorePage() {
               setHotspot(h);
               if (h.roomKey) focusRoom(h.roomKey);
             }}
+            onHoverHotspot={setHoveredHotspot}
             goal={goal}
             reducedMotion={reduced}
           />
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,hsl(218_55%_6%/.55))]" />
         </motion.div>
       )}
+
+      {!flat && (hoveredHotspot || hovered) && (() => {
+        const hoveredRoomData = scene?.rooms.find((r) => r.key === hovered);
+        const label = hoveredRoomData?.label ?? hoveredHotspot?.label;
+        const provisional = hoveredRoomData?.isProvisional;
+        if (!label) return null;
+        return (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute left-1/2 top-24 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-[hsl(218_50%_9%/.88)] px-4 py-2 text-sm text-white shadow-lg backdrop-blur"
+          >
+            <span>{label}</span>
+            {provisional && <span className="text-[0.6rem] uppercase tracking-widest text-amber-300">Provisional</span>}
+          </div>
+        );
+      })()}
 
       {/* top bar */}
       <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-4 p-4 md:p-6">
