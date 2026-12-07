@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, Box, Building2, ChevronLeft, ChevronRight, Expand, Layers, Map as MapIcon, Pause, Play, Route as RouteIcon, Shrink, X, Info, Home,
+  ArrowLeft, Box, Building2, ChevronLeft, ChevronRight, DoorOpen, Expand, Layers, Map as MapIcon, Pause, Play, Route as RouteIcon, Shrink, X, Info, Home,
 } from "lucide-react";
 import {
   getGetSceneQueryKey, getListMissionsQueryKey, useGetOrganization, useGetScene, useListMissions,
@@ -47,7 +47,7 @@ export default function ExplorePage() {
   const roomMission = room?.missionSlug ? missionBySlug[room.missionSlug] : undefined;
 
   const focusRoom = useCallback(
-    (key: string) => {
+    (key: string, instant = false) => {
       if (!scene) return;
       const r = scene.rooms.find((x) => x.key === key);
       if (!r) return;
@@ -56,9 +56,54 @@ export default function ExplorePage() {
       setLevel(lv);
       setSelected(key);
       setHotspot(null);
-      setGoal(roomGoal(r));
+      setGoal({ ...roomGoal(r), ...(instant ? { instant: true } : {}) });
     },
     [scene, floors],
+  );
+
+  const focusWomensEntrance = useCallback((instant = false) => {
+    if (!scene) return;
+    const width = scene.footprint?.width ?? 64;
+    const entranceHotspot = scene.hotspots.find((h) => h.roomKey === "womens-entrance-l1") ?? null;
+    setMode("exterior");
+    setRoofOff(false);
+    setLevel(null);
+    setSelected(null);
+    setTourIdx(null);
+    setPlaying(false);
+    setHotspot(entranceHotspot);
+    setGoal({
+      key: `womens-entrance-${Date.now()}`,
+      position: [-width / 2 - 11, 5.5, -13],
+      target: [-width / 2 - 0.45, 1.9, -10],
+      lift: 0,
+      instant,
+    });
+  }, [scene]);
+
+  const focusHotspot = useCallback(
+    (h: Hotspot) => {
+      setHoveredHotspot(null);
+      if (h.roomKey === "womens-entrance-l1") {
+        focusWomensEntrance();
+        return;
+      }
+      setHotspot(h);
+      if (h.roomKey) {
+        focusRoom(h.roomKey);
+        return;
+      }
+      setMode("exterior");
+      setRoofOff(false);
+      setLevel(null);
+      setSelected(null);
+      setGoal({
+        key: `hotspot-${h.id}-${Date.now()}`,
+        position: [h.position[0] + 12, h.position[1] + 8, h.position[2] + 12],
+        target: h.position as [number, number, number],
+      });
+    },
+    [focusRoom, focusWomensEntrance],
   );
 
   // initial camera + deep link
@@ -67,10 +112,10 @@ export default function ExplorePage() {
     if (!scene || initRef.current) return;
     initRef.current = true;
     if (deepRoom && scene.rooms.some((r) => r.key === deepRoom)) {
-      setGoal(defaultGoal(scene, "exterior"));
-      setTimeout(() => focusRoom(deepRoom), reduced ? 0 : 1400);
+      if (deepRoom === "womens-entrance-l1") focusWomensEntrance(true);
+      else focusRoom(deepRoom, true);
     } else setGoal(defaultGoal(scene, "exterior"));
-  }, [scene, deepRoom, focusRoom, reduced]);
+  }, [scene, deepRoom, focusRoom, focusWomensEntrance]);
 
   const applyStop = useCallback(
     (i: number) => {
@@ -173,10 +218,7 @@ export default function ExplorePage() {
             hoveredRoom={hovered}
             onHoverRoom={setHovered}
             onSelectRoom={focusRoom}
-            onHotspot={(h) => {
-              setHotspot(h);
-              if (h.roomKey) focusRoom(h.roomKey);
-            }}
+            onHotspot={focusHotspot}
             onHoverHotspot={setHoveredHotspot}
             goal={goal}
             reducedMotion={reduced}
@@ -246,6 +288,13 @@ export default function ExplorePage() {
                   </button>
                 ))}
               </div>
+              <button
+                onClick={() => focusWomensEntrance()}
+                data-testid="button-womens-entrance-exterior"
+                className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-2 text-sm text-white/80 transition hover:bg-white/5 hover:text-white"
+              >
+                <DoorOpen className="h-4 w-4" /> View women’s entrance
+              </button>
             </div>
             <div className="space-y-1 rounded-2xl border border-white/10 bg-[hsl(218_50%_9%/.7)] p-3 backdrop-blur-xl">
               <label className="flex cursor-pointer items-center justify-between py-1 text-sm">
@@ -285,23 +334,7 @@ export default function ExplorePage() {
                   {scene.hotspots.map((h) => (
                     <button
                       key={h.id}
-                      onClick={() => {
-                        setHoveredHotspot(null);
-                        if (h.roomKey) {
-                          focusRoom(h.roomKey);
-                        } else {
-                          setHotspot(h);
-                          setMode("exterior");
-                          setRoofOff(false);
-                          setLevel(null);
-                          setSelected(null);
-                          setGoal({
-                            key: `hotspot-${h.id}-${Date.now()}`,
-                            position: [h.position[0] + 12, h.position[1] + 8, h.position[2] + 12],
-                            target: h.position as [number, number, number],
-                          });
-                        }
-                      }}
+                      onClick={() => focusHotspot(h)}
                       onMouseEnter={() => setHoveredHotspot(h)}
                       onMouseLeave={() => setHoveredHotspot(null)}
                       className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-white/70 transition hover:bg-white/5 hover:text-white"
