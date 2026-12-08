@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Page } from "@/components/site-shell";
-import { DemoNotice, ErrorState, MissionIcon, ProgressBar, Sk } from "@/components/bits";
+import { AnnualSustainingFact, DemoNotice, ErrorState, MissionIcon, ProgressBar, Sk } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { money, usePageMeta } from "@/lib/format";
 
@@ -151,6 +151,9 @@ export default function DonatePage() {
                                     <div className="min-w-0">
                                       <div className="font-display text-lg leading-tight">{m.title}</div>
                                       <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{m.summary}</div>
+                                      <div className="mt-3">
+                                        <AnnualSustainingFact goalCents={m.goalCents} kind={m.kind} compact />
+                                      </div>
                                     </div>
                                   </button>
                                 ))}

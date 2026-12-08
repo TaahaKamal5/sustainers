@@ -4,7 +4,8 @@ import { Edges, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import type { Hotspot, Room, Scene } from "@workspace/api-client-react";
 import { assetUrl } from "@/lib/format";
-import { PrayerHallInterior } from "./prayer-hall-interior";
+import { GymInterior } from "./gym-interior";
+import { PrayerHallInterior, PrayerRoomInterior } from "./prayer-hall-interior";
 
 export type Vec3T = [number, number, number];
 export type CameraGoal = { key: string; position: Vec3T; target: Vec3T; lift?: number; instant?: boolean };
@@ -702,10 +703,26 @@ function GlbModel({ url, shell }: { url: string; shell: number }) {
 }
 
 /* ---------------- rooms ---------------- */
-function RoomVolume({ room, state, onHover, onSelect }: { room: Room; state: "idle" | "hover" | "selected" | "dim"; onHover: (k: string | null) => void; onSelect: (k: string) => void }) {
+function RoomVolume({
+  room,
+  state,
+  onHover,
+  onSelect,
+  gymRoom,
+  renderGym,
+}: {
+  room: Room;
+  state: "idle" | "hover" | "selected" | "dim";
+  onHover: (k: string | null) => void;
+  onSelect: (k: string) => void;
+  gymRoom?: Room;
+  renderGym: boolean;
+}) {
   const [x, y, z] = room.position as Vec3T;
   const [w, h, d] = room.size as Vec3T;
-  const detailedRoom = room.key === "wudu" || room.key === "prayer-hall";
+  const detailedPrayerRoom = ["side-room-l1", "annex-east-l1", "sisters-prayer-west-l2", "sisters-prayer-l2"].includes(room.key);
+  const gymArea = room.key === "gym" || room.key === "gym-gallery";
+  const detailedRoom = room.key === "wudu" || room.key === "prayer-hall" || detailedPrayerRoom || gymArea;
   const op = state === "selected" ? (detailedRoom ? 0.16 : 0.62) : state === "hover" ? 0.5 : state === "dim" ? 0.08 : 0.26;
   const matRef = useRef<THREE.MeshStandardMaterial>(null);
   const voidEdges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(w * 0.98, h * 0.98, d * 0.98)), [w, h, d]);
@@ -777,6 +794,17 @@ function RoomVolume({ room, state, onHover, onSelect }: { room: Room; state: "id
           <PrayerHallInterior w={w} h={h * 1.9} d={d} />
         </group>
       )}
+      {detailedPrayerRoom && state !== "dim" && <PrayerRoomInterior w={w} h={h} d={d} />}
+      {gymArea && renderGym && state !== "dim" && gymRoom && (() => {
+        const [gx, , gz] = gymRoom.position as Vec3T;
+        const [, gh] = gymRoom.size as Vec3T;
+        const gymHeight = gh * 1.9;
+        return (
+          <group position={[gx - x, gymHeight / 2 - y, gz - z]}>
+            <GymInterior w={gymRoom.size[0]} h={gymHeight} d={gymRoom.size[2]} />
+          </group>
+        );
+      })()}
     </group>
   );
 }
@@ -1124,6 +1152,16 @@ export function roomGoal(room: Room): CameraGoal {
       lift: 0,
     };
   }
+  if (room.key === "gym" || room.key === "gym-gallery") {
+    const gymHeight = room.key === "gym" ? h * 1.9 : Math.max(h * 1.9, 9.2);
+    const centerY = gymHeight / 2;
+    return {
+      key: `room-${room.key}-${Date.now()}`,
+      position: [x + w * 0.46, centerY + 5.8, z + d * 0.7],
+      target: [x, centerY, z],
+      lift: 0,
+    };
+  }
   const r = Math.max(w, d, h);
   return { key: `room-${room.key}-${Date.now()}`, position: [x + r * 0.7 + 4, y + r * 1.1 + 8, z + r * 1.1 + 8], target: [x, y - h / 4, z] };
 }
@@ -1184,6 +1222,8 @@ function Stage(p: MosqueSceneProps) {
           <RoomVolume
             key={r.key}
             room={r}
+            gymRoom={scene.rooms.find((candidate) => candidate.key === "gym")}
+            renderGym={selectedRoom === "gym-gallery" ? r.key === "gym-gallery" : r.key === "gym"}
             state={selectedRoom === r.key ? "selected" : hoveredRoom === r.key ? "hover" : selectedRoom ? "dim" : "idle"}
             onHover={(k) => p.interactive !== false && p.onHoverRoom?.(k)}
             onSelect={(k) => p.interactive !== false && p.onSelectRoom?.(k)}

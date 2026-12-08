@@ -91,6 +91,40 @@ export function ProvisionalTag({ className }: { className?: string }) {
   );
 }
 
+export function AnnualSustainingFact({
+  goalCents,
+  kind,
+  compact = false,
+}: {
+  goalCents: number;
+  kind: Mission["kind"];
+  compact?: boolean;
+}) {
+  if (kind !== "operating" || goalCents <= 0) return null;
+  const annualGiftCents = 100 * 100 * 12;
+  const share = (annualGiftCents / goalCents) * 100;
+  const shareLabel = share < 1 ? share.toFixed(2) : share.toFixed(1);
+
+  return (
+    <div
+      className={cn(
+        "rounded-xl border border-primary/10 bg-primary/[0.045]",
+        compact ? "px-3 py-2.5" : "p-4",
+      )}
+      data-testid="annual-sustaining-fact"
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs text-muted-foreground">Annual sustaining cost</span>
+        <span className="font-semibold tabular-nums">{money(goalCents)} / year</span>
+      </div>
+      <p className={cn("mt-1 text-muted-foreground", compact ? "text-xs" : "text-sm")}>
+        A <span className="font-semibold text-foreground">$100/month</span> gift covers{" "}
+        <span className="font-semibold text-primary">{shareLabel}%</span> of this annual cost.
+      </p>
+    </div>
+  );
+}
+
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("eyebrow text-muted-foreground", className)}>{children}</div>;
 }
@@ -142,6 +176,7 @@ export function MissionCard({ m, orgSlug, index = 0, feature }: { m: Mission; or
             <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
           </div>
           <p className="text-sm text-muted-foreground line-clamp-2">{m.summary}</p>
+          <AnnualSustainingFact goalCents={m.goalCents} kind={m.kind} compact />
           <div className="mt-auto space-y-2 pt-2">
             <ProgressBar raised={m.raisedCents} goal={m.goalCents} tone={m.kind === "capital" ? "accent" : "primary"} />
             <div className="flex justify-between text-sm">

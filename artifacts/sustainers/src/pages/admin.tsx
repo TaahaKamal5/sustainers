@@ -424,6 +424,9 @@ function Missions({ orgSlug }: { orgSlug: string }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [edit, setEdit] = useState<MissionDraft | null>(null);
+  const goalLabel = camps.data?.find((campaign) => campaign.id === edit?.campaignId)?.kind === "capital"
+    ? "Capital project goal (USD)"
+    : "Annual sustaining cost (USD)";
   const refresh = () => {
     qc.invalidateQueries({ queryKey: getAdminListMissionsQueryKey(orgSlug) });
     qc.invalidateQueries({ queryKey: getListMissionsQueryKey(orgSlug) });
@@ -442,7 +445,7 @@ function Missions({ orgSlug }: { orgSlug: string }) {
   };
   return (
     <>
-      <SectionHead title="Missions" sub="Each mission is a real cost the community can sustain." action={<Btn onClick={() => open()} disabled={!camps.data?.length} data-testid="button-new-mission"><Plus className="h-4 w-4" /> New mission</Btn>} />
+      <SectionHead title="Missions" sub="Operating fundraiser amounts represent one year of sustaining each service. Capital projects have separate goals." action={<Btn onClick={() => open()} disabled={!camps.data?.length} data-testid="button-new-mission"><Plus className="h-4 w-4" /> New mission</Btn>} />
       {q.isLoading ? <Sk className="h-72" /> : q.isError ? <ErrorState onRetry={() => q.refetch()} /> : !q.data?.length ? <EmptyState title="No missions yet" detail="Add the first thing your community can keep running." /> : (
         <div className="overflow-hidden rounded-2xl border bg-card">
           {q.data.map((m) => (
@@ -460,13 +463,13 @@ function Missions({ orgSlug }: { orgSlug: string }) {
       )}
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
-          <DialogHeader><DialogTitle>{edit?.isNew ? "New mission" : "Edit mission"}</DialogTitle><DialogDescription>Goals are in dollars. Raised totals come only from confirmed gifts.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{edit?.isNew ? "New mission" : "Edit mission"}</DialogTitle><DialogDescription>Operating amounts are annual sustaining costs; capital project amounts are separate. Raised totals come only from confirmed gifts.</DialogDescription></DialogHeader>
           {edit && (
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="Title"><input className={inputCls} value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value, ...(edit.isNew ? { slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") } : {}) })} data-testid="input-mission-title" /></Field>
               {edit.isNew ? <Field label="Slug"><input className={inputCls} value={edit.slug ?? ""} onChange={(e) => setEdit({ ...edit, slug: e.target.value })} data-testid="input-mission-slug" /></Field> : <Field label="Slug"><input className={inputCls} value={edit.slug} disabled /></Field>}
               <Field label="Campaign"><select className={inputCls} value={edit.campaignId} onChange={(e) => setEdit({ ...edit, campaignId: Number(e.target.value) })} data-testid="select-mission-campaign">{camps.data?.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.kind})</option>)}</select></Field>
-              <Field label="Goal (USD)"><input inputMode="decimal" className={inputCls} value={edit.goalDollars} onChange={(e) => setEdit({ ...edit, goalDollars: e.target.value.replace(/[^0-9.]/g, "") })} data-testid="input-mission-goal" /></Field>
+              <Field label={goalLabel}><input inputMode="decimal" className={inputCls} value={edit.goalDollars} onChange={(e) => setEdit({ ...edit, goalDollars: e.target.value.replace(/[^0-9.]/g, "") })} data-testid="input-mission-goal" /></Field>
               <Field label="Icon (lucide name)" hint="e.g. droplets, lightbulb, book-open, car"><div className="flex items-center gap-2"><input className={inputCls} value={edit.icon ?? ""} onChange={(e) => setEdit({ ...edit, icon: e.target.value })} data-testid="input-mission-icon" /><MissionIcon name={edit.icon ?? ""} className="h-5 w-5 shrink-0 text-primary" /></div></Field>
               <Field label="Sort order"><input type="number" className={inputCls} value={edit.sortOrder ?? 0} onChange={(e) => setEdit({ ...edit, sortOrder: Number(e.target.value) })} /></Field>
               <div className="md:col-span-2"><Field label="Summary"><input className={inputCls} value={edit.summary ?? ""} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} data-testid="input-mission-summary" /></Field></div>

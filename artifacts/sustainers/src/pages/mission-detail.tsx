@@ -2,7 +2,7 @@ import { Link, useParams } from "wouter";
 import { ArrowLeft, Box, Check } from "lucide-react";
 import { getGetMissionQueryKey, useGetMission, useGetOrganization } from "@workspace/api-client-react";
 import { Page } from "@/components/site-shell";
-import { CountUp, DemoBadge, DemoNotice, ErrorState, Eyebrow, MissionIcon, ProgressBar, ProvisionalTag, Reveal, Sk } from "@/components/bits";
+import { AnnualSustainingFact, CountUp, DemoBadge, DemoNotice, ErrorState, Eyebrow, MissionIcon, ProgressBar, ProvisionalTag, Reveal, Sk } from "@/components/bits";
 import { DonorFeed } from "@/components/donor-feed";
 import { assetUrl, money, pct, usePageMeta } from "@/lib/format";
 
@@ -73,7 +73,8 @@ export default function MissionDetailPage() {
             <aside className="lg:sticky lg:top-24 lg:self-start">
               <div className="rounded-3xl border bg-card p-7 shadow-[0_30px_80px_-40px_hsl(216_60%_20%/.5)]">
                 <div className="font-display text-6xl font-light" data-testid="text-mission-raised"><CountUp value={m.raisedCents} /></div>
-                <div className="mt-1 text-muted-foreground">raised of {money(m.goalCents)}</div>
+                <div className="mt-1 text-muted-foreground">raised of {money(m.goalCents)} {m.kind === "operating" ? "annual cost" : "goal"}</div>
+                <div className="mt-5"><AnnualSustainingFact goalCents={m.goalCents} kind={m.kind} /></div>
                 <ProgressBar className="mt-5" tall raised={m.raisedCents} goal={m.goalCents} tone={m.kind === "capital" ? "accent" : "primary"} />
                 <div className="mt-5 grid grid-cols-3 gap-3 border-t pt-5 text-center">
                   <div><div className="font-display text-2xl">{pct(m.raisedCents, m.goalCents).toFixed(1)}%</div><div className="text-xs text-muted-foreground">funded</div></div>

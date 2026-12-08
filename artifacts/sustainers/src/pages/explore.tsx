@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, Box, Building2, ChevronLeft, ChevronRight, DoorOpen, Expand, Layers, Map as MapIcon, Pause, Play, Route as RouteIcon, Shrink, X, Info, Home,
+  ArrowLeft, Box, Building2, ChevronLeft, ChevronRight, Expand, Layers, Map as MapIcon, Pause, Play, Route as RouteIcon, Shrink, X, Info, Home,
 } from "lucide-react";
 import {
   getGetSceneQueryKey, getListMissionsQueryKey, useGetOrganization, useGetScene, useListMissions,
@@ -10,7 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import MosqueScene, { defaultGoal, roomGoal, type CameraGoal, type ViewMode } from "@/components/three/mosque-scene";
 import { MissionPath } from "@/components/mission-path";
-import { DemoBadge, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
+import { AnnualSustainingFact, DemoBadge, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { hasWebGL, money, prefersReducedMotion, usePageMeta } from "@/lib/format";
 
@@ -290,13 +290,6 @@ export default function ExplorePage() {
                   </button>
                 ))}
               </div>
-              <button
-                onClick={() => focusWomensEntrance()}
-                data-testid="button-womens-entrance-exterior"
-                className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-2 text-sm text-white/80 transition hover:bg-white/5 hover:text-white"
-              >
-                <DoorOpen className="h-4 w-4" /> View women’s entrance
-              </button>
             </div>
             <div className="space-y-1 rounded-2xl border border-white/10 bg-[hsl(218_50%_9%/.7)] p-3 backdrop-blur-xl">
               <label className="flex cursor-pointer items-center justify-between py-1 text-sm">
@@ -389,10 +382,11 @@ export default function ExplorePage() {
                         {roomMission.isDemo && <DemoBadge className="ml-auto" />}
                       </div>
                       <p className="text-sm text-muted-foreground">{roomMission.summary}</p>
+                      <AnnualSustainingFact goalCents={roomMission.goalCents} kind={roomMission.kind} compact />
                       <ProgressBar raised={roomMission.raisedCents} goal={roomMission.goalCents} tall tone={roomMission.kind === "capital" ? "accent" : "primary"} />
                       <div className="flex justify-between text-sm">
                         <span className="font-semibold">{money(roomMission.raisedCents)} raised</span>
-                        <span className="text-muted-foreground">goal {money(roomMission.goalCents)}</span>
+                        <span className="text-muted-foreground">{roomMission.kind === "operating" ? "annual cost" : "goal"} {money(roomMission.goalCents)}</span>
                       </div>
                       <div className="flex gap-2 pt-1">
                         <Link href={`/${orgSlug}/donate?mission=${roomMission.slug}`} data-testid="link-room-give" className="flex-1 rounded-full bg-primary py-2.5 text-center text-sm font-semibold text-primary-foreground">
