@@ -65,7 +65,8 @@ export default function ExplorePage() {
     if (!scene) return;
     const width = scene.footprint?.width ?? 64;
     const depth = scene.footprint?.depth ?? 64;
-    const entranceZ = -depth / 2 + 10;
+    const entranceX = width * 0.16;
+    const entranceZ = -depth / 2;
     const entranceHotspot = scene.hotspots.find((h) => h.roomKey === "womens-entrance-l1") ?? null;
     setMode("exterior");
     setRoofOff(false);
@@ -76,8 +77,8 @@ export default function ExplorePage() {
     setHotspot(entranceHotspot);
     setGoal({
       key: `womens-entrance-${Date.now()}`,
-      position: [-width / 2 - 39, 18, entranceZ - 13],
-      target: [-width / 2 - 5, 12, entranceZ - 8],
+      position: [entranceX + 12, 26, entranceZ - 84],
+      target: [entranceX, 4, entranceZ - 8],
       lift: 0,
       instant,
     });
@@ -123,13 +124,27 @@ export default function ExplorePage() {
     (i: number) => {
       const s = tour[i];
       if (!s || !scene) return;
+      const width = scene.footprint?.width ?? 64;
+      const depth = scene.footprint?.depth ?? 64;
+      const sistersEntry = s.roomKey === "womens-entrance-l1" && s.mode === "exterior";
+      const mensEntry = s.roomKey === "lobby" && s.mode === "exterior";
+      const position: [number, number, number] = sistersEntry
+        ? [width * 0.16 + 12, 26, -depth / 2 - 84]
+        : mensEntry
+          ? [0, 14, depth / 2 + 22]
+          : s.cameraPosition as [number, number, number];
+      const target: [number, number, number] = sistersEntry
+        ? [width * 0.16, 4, -depth / 2 - 8]
+        : mensEntry
+          ? [0, 3, depth / 2]
+          : s.cameraTarget as [number, number, number];
       setTourIdx(i);
       setMode(s.mode);
       setRoofOff(s.mode === "interior");
       setLevel(s.floorKey ? floors.find((f) => f.key === s.floorKey)?.level ?? null : null);
       setSelected(s.roomKey);
       setHotspot(null);
-      setGoal({ key: `tour-${s.id}-${Date.now()}`, position: s.cameraPosition as [number, number, number], target: s.cameraTarget as [number, number, number] });
+      setGoal({ key: `tour-${s.id}-${Date.now()}`, position, target });
     },
     [tour, scene, floors],
   );

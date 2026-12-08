@@ -11,6 +11,19 @@ export type Vec3T = [number, number, number];
 export type CameraGoal = { key: string; position: Vec3T; target: Vec3T; lift?: number; instant?: boolean };
 export type ViewMode = "exterior" | "interior";
 
+function rotateLayoutPoint([x, y, z]: Vec3T): Vec3T {
+  return [-z, y, x];
+}
+
+function rotateLayoutGoal(goal?: CameraGoal | null): CameraGoal | undefined {
+  if (!goal) return undefined;
+  return {
+    ...goal,
+    position: rotateLayoutPoint(goal.position),
+    target: rotateLayoutPoint(goal.target),
+  };
+}
+
 const STONE = "#d9c4a0";
 const STONE_DARK = "#b89a6e";
 const BAND = "#a7865a";
@@ -143,7 +156,10 @@ function Site({ W, D }: { W: number; D: number }) {
       const x = -W * 0.36 + (i / 7) * W * 0.72 + (rnd() - 0.5) * 1.8;
       const z = -D / 2 - 17 + (i % 2) * 2.2;
       const size = 2.5 + rnd() * 1.1;
-      out.push({ p: [x, size + 2.2, z], s: [size, size * 1.12, size] });
+      const sistersEntryX = W * 0.16;
+      if (Math.abs(x - sistersEntryX) > 10.5) {
+        out.push({ p: [x, size + 2.2, z], s: [size, size * 1.12, size] });
+      }
     }
     return out;
   }, [W, D]);
@@ -198,8 +214,8 @@ function Site({ W, D }: { W: number; D: number }) {
         <planeGeometry args={[12, 20]} />
         <meshStandardMaterial color="#c2beb4" roughness={0.94} />
       </mesh>
-      {/* separate west-side approach, set back toward the rear of the building */}
-      <mesh rotation-x={-Math.PI / 2} position={[-W / 2 - 6, 0.03, -D / 2 + 10]} receiveShadow>
+      {/* separate rear approach to the sisters' entrance */}
+      <mesh rotation-x={-Math.PI / 2} position={[W * 0.16, 0.03, -D / 2 - 6]} receiveShadow>
         <planeGeometry args={[12, 5.2]} />
         <meshStandardMaterial color="#b9b5ac" roughness={0.92} />
       </mesh>
@@ -321,13 +337,11 @@ type FootprintPoint = [number, number];
 function AngledWing({
   points,
   height,
-  windowPositions,
   shell,
   roof,
 }: {
   points: FootprintPoint[];
   height: number;
-  windowPositions: Vec3T[];
   shell: number;
   roof: number;
 }) {
@@ -340,46 +354,93 @@ function AngledWing({
     plan.closePath();
     return plan;
   }, [points]);
-  const parapets = useMemo(
+  const edges = useMemo(
     () =>
       points.map((point, index) => {
         const next = points[(index + 1) % points.length];
         const dx = next[0] - point[0];
         const dz = next[1] - point[1];
+        const length = Math.hypot(dx, dz);
         return {
-          position: [(point[0] + next[0]) / 2, height + 0.27, (point[1] + next[1]) / 2] as Vec3T,
-          size: [Math.hypot(dx, dz), 0.46, 0.28] as Vec3T,
+          centerX: (point[0] + next[0]) / 2,
+          centerZ: (point[1] + next[1]) / 2,
+          length,
           rotationY: Math.atan2(-dz, dx),
+          normalX: length > 0 ? -dz / length : 0,
+          normalZ: length > 0 ? dx / length : 0,
         };
       }),
-    [height, points],
+    [points],
   );
-  const windowFrames = useMemo(
+  const windows = useMemo(
     () =>
-      windowPositions.flatMap(([x, y, z]) => [
-        { p: [x - 0.9, y, z - 0.05] as Vec3T, s: [0.08, 2.22, 0.14] as Vec3T },
-        { p: [x + 0.9, y, z - 0.05] as Vec3T, s: [0.08, 2.22, 0.14] as Vec3T },
-        { p: [x, y - 1.08, z - 0.05] as Vec3T, s: [1.88, 0.08, 0.14] as Vec3T },
-        { p: [x, y + 1.08, z - 0.05] as Vec3T, s: [1.88, 0.08, 0.14] as Vec3T },
-        { p: [x, y, z - 0.065] as Vec3T, s: [0.045, 2.05, 0.16] as Vec3T },
-      ]),
-    [windowPositions],
+      edges.flatMap((edge) => {
+        if (edge.length < 7) return [];
+        const count = Math.min(3, Math.max(1, Math.floor(edge.length / 6)));
+        const width = Math.min(1.9, (edge.length / (count + 1)) * 0.48);
+        return Array.from({ length: count }, (_, index) => ({
+          x: edge.centerX + ((index + 1) / (count + 1) - 0.5) * edge.length,
+          y: height * 0.4,
+          z: edge.centerZ,
+          width,
+          rotationY: edge.rotationY,
+          normalX: edge.normalX,
+          normalZ: edge.normalZ,
+        }));
+      }),
+    [edges, height],
   );
+  const parapets = edges.map((edge) => ({
+    position: [edge.centerX, height + 0.27, edge.centerZ] as Vec3T,
+    size: [edge.length, 0.46, 0.28] as Vec3T,
+    rotationY: edge.rotationY,
+  }));
 
   return (
     <group>
       <FadeGroup factor={shell}>
-        <mesh rotation-x={-Math.PI / 2} castShadow receiveShadow>
-          <extrudeGeometry args={[shape, { depth: height, bevelEnabled: false, steps: 1 }]} />
-          <meshStandardMaterial color={STONE} roughness={0.9} />
-        </mesh>
-        {windowPositions.map((position, index) => (
-          <mesh key={`rear-wing-window-${index}`} position={position}>
-            <boxGeometry args={[1.72, 2.02, 0.1]} />
-            <meshStandardMaterial color="#68848b" metalness={0.28} roughness={0.24} />
+        {edges.map((edge, index) => (
+          <mesh
+            key={`angled-wing-wall-${index}`}
+            position={[edge.centerX, height / 2, edge.centerZ]}
+            rotation-y={edge.rotationY}
+            castShadow
+            receiveShadow
+          >
+            <boxGeometry args={[edge.length + 0.12, height, 0.38]} />
+            <meshStandardMaterial color={STONE} roughness={0.9} />
           </mesh>
         ))}
-        <Instances items={windowFrames} geom="box" color="#4a4a44" rough={0.65} />
+        {windows.flatMap((window, index) =>
+          [-1, 1].map((face) => (
+            <group
+              key={`angled-wing-window-${index}-${face}`}
+              position={[
+                window.x + window.normalX * face * 0.205,
+                window.y,
+                window.z + window.normalZ * face * 0.205,
+              ]}
+              rotation-y={window.rotationY}
+            >
+              <mesh>
+                <boxGeometry args={[window.width, 2.05, 0.08]} />
+                <meshStandardMaterial color="#7397a0" metalness={0.24} roughness={0.3} />
+              </mesh>
+              {[-1, 1].map((edge) => (
+                <mesh key={`frame-${edge}`} position={[edge * (window.width / 2), 0, 0.055]}>
+                  <boxGeometry args={[0.09, 2.16, 0.12]} />
+                  <meshStandardMaterial color="#66583f" roughness={0.65} />
+                </mesh>
+              ))}
+              {[-1, 0, 1].map((row) => (
+                <mesh key={`mullion-${row}`} position={[0, row * 0.68, 0.06]}>
+                  <boxGeometry args={[window.width, 0.07, 0.12]} />
+                  <meshStandardMaterial color="#d2c4a8" roughness={0.72} />
+                </mesh>
+              ))}
+            </group>
+          )),
+        )}
       </FadeGroup>
       <FadeGroup factor={roof} lift={14}>
         <mesh position={[0, height + 0.035, 0]} rotation-x={-Math.PI / 2} receiveShadow>
@@ -400,12 +461,13 @@ function AngledWing({
 function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; shell: number; roof: number }) {
   const fz = D / 2;
   const pw = Math.max(8, W * 0.16);
-  const womensDoorZ = -D / 2 + 10;
-  const womensDoorOpening = 4.4;
-  const womensNorthEdge = womensDoorZ - womensDoorOpening / 2;
-  const womensSouthEdge = womensDoorZ + womensDoorOpening / 2;
-  const womensNorthLength = Math.max(0, womensNorthEdge + D / 2);
-  const womensSouthLength = Math.max(0, D / 2 - womensSouthEdge);
+  const womensDoorX = W * 0.16;
+  const womensDoorZ = -D / 2;
+  const womensDoorOpening = 5.8;
+  const womensWestEdge = womensDoorX - womensDoorOpening / 2;
+  const womensEastEdge = womensDoorX + womensDoorOpening / 2;
+  const womensWestLength = Math.max(0, womensWestEdge + W / 2);
+  const womensEastLength = Math.max(0, W / 2 - womensEastEdge);
   const windows = useMemo(() => {
     const out: { p: Vec3T; s: Vec3T }[] = [];
     const rows = [H * 0.3, H * 0.72];
@@ -419,7 +481,7 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
       }
       for (let k = -D / 2 + 3; k < D / 2 - 2; k += 3.4) {
         out.push({ p: [W / 2 + 0.06, y, k], s: [0.1, 2.2, 1.4] });
-        if (Math.abs(k - womensDoorZ) > 3.1) out.push({ p: [-W / 2 - 0.06, y, k], s: [0.1, 2.2, 1.4] });
+        out.push({ p: [-W / 2 - 0.06, y, k], s: [0.1, 2.2, 1.4] });
       }
     });
     return out;
@@ -427,7 +489,7 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
   const pilasters = useMemo(() => {
     const out: { p: Vec3T; s: Vec3T }[] = [];
     for (let k = -D / 2 + 1.5; k < D / 2; k += 6.8) {
-      if (Math.abs(k - womensDoorZ) > 3.1) out.push({ p: [-W / 2 - 0.25, H / 2, k], s: [0.5, H, 0.7] });
+      out.push({ p: [-W / 2 - 0.25, H / 2, k], s: [0.5, H, 0.7] });
       out.push({ p: [W / 2 + 0.25, H / 2, k], s: [0.5, H, 0.7] });
     }
     return out;
@@ -440,6 +502,26 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
     }
     return out;
   }, [W, H, fz, pw]);
+  const upperFacadeBands = useMemo(
+    () => [
+      { p: [0, H - 0.9, fz + 0.42] as Vec3T, s: [W + 0.6, 1.8, 0.18] as Vec3T },
+      { p: [(-W / 2 + womensWestEdge) / 2, H - 0.9, -fz - 0.02] as Vec3T, s: [womensWestLength, 1.8, 0.18] as Vec3T },
+      { p: [(womensEastEdge + W / 2) / 2, H - 0.9, -fz - 0.02] as Vec3T, s: [womensEastLength, 1.8, 0.18] as Vec3T },
+      { p: [-W / 2 - 0.02, H - 0.9, 0] as Vec3T, s: [0.18, 1.8, D] as Vec3T },
+      { p: [W / 2 + 0.02, H - 0.9, 0] as Vec3T, s: [0.18, 1.8, D] as Vec3T },
+    ],
+    [D, H, W, fz, womensEastEdge, womensEastLength, womensWestEdge, womensWestLength],
+  );
+  const middleFacadeBands = useMemo(
+    () => [
+      { p: [0, H * 0.5, fz + 0.22] as Vec3T, s: [W + 0.3, 0.3, 0.18] as Vec3T },
+      { p: [(-W / 2 + womensWestEdge) / 2, H * 0.5, -fz - 0.02] as Vec3T, s: [womensWestLength, 0.3, 0.18] as Vec3T },
+      { p: [(womensEastEdge + W / 2) / 2, H * 0.5, -fz - 0.02] as Vec3T, s: [womensEastLength, 0.3, 0.18] as Vec3T },
+      { p: [-W / 2 - 0.02, H * 0.5, 0] as Vec3T, s: [0.18, 0.3, D] as Vec3T },
+      { p: [W / 2 + 0.02, H * 0.5, 0] as Vec3T, s: [0.18, 0.3, D] as Vec3T },
+    ],
+    [D, H, W, fz, womensEastEdge, womensEastLength, womensWestEdge, womensWestLength],
+  );
   const mech = useMemo(() => {
     const out: { p: Vec3T; s: Vec3T }[] = [];
     let seed = 3;
@@ -455,36 +537,16 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
   const rearWings = useMemo(
     () => [
       {
-        id: "rear-west-wing",
-        height: H * 0.7,
+        id: "angled-west-gym-wing",
+        height: H * 0.72,
         points: [
-          [-W * 0.43, -D / 2 + 1],
-          [-W * 0.11, -D / 2 + 1],
-          [-W * 0.11, -D / 2 - 7],
-          [-W * 0.21, -D / 2 - 14],
-          [-W * 0.39, -D / 2 - 14],
-          [-W * 0.49, -D / 2 - 7],
+          [-W / 2 + 0.4, -D * 0.12],
+          [-W / 2 + 0.4, D * 0.28],
+          [-W / 2 - 5, D * 0.32],
+          [-W / 2 - 13, D * 0.16],
+          [-W / 2 - 13, -D * 0.1],
+          [-W / 2 - 7, -D * 0.2],
         ] as FootprintPoint[],
-        windowPositions: [
-          [-W * 0.34, H * 0.34, -D / 2 - 14.08],
-          [-W * 0.26, H * 0.34, -D / 2 - 14.08],
-        ] as Vec3T[],
-      },
-      {
-        id: "rear-east-wing",
-        height: H * 0.64,
-        points: [
-          [W * 0.03, -D / 2 + 1],
-          [W * 0.4, -D / 2 + 1],
-          [W * 0.52, -D / 2 - 5],
-          [W * 0.49, -D / 2 - 12],
-          [W * 0.22, -D / 2 - 15],
-          [W * 0.12, -D / 2 - 8],
-        ] as FootprintPoint[],
-        windowPositions: [
-          [W * 0.29, H * 0.31, -D / 2 - 15.08],
-          [W * 0.4, H * 0.31, -D / 2 - 15.08],
-        ] as Vec3T[],
       },
     ],
     [W, D, H],
@@ -530,7 +592,6 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
           key={wing.id}
           points={wing.points}
           height={wing.height}
-          windowPositions={wing.windowPositions}
           shell={shell}
           roof={roof}
         />
@@ -541,35 +602,25 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
           <boxGeometry args={[W, H, 0.4]} />
           <meshStandardMaterial color={STONE} roughness={0.9} />
         </mesh>
-        <mesh castShadow receiveShadow position={[0, H / 2, -fz + 0.2]}>
-          <boxGeometry args={[W, H, 0.4]} />
+        <mesh castShadow receiveShadow position={[(-W / 2 + womensWestEdge) / 2, H / 2, -fz + 0.2]}>
+          <boxGeometry args={[womensWestLength, H, 0.4]} />
+          <meshStandardMaterial color={STONE} roughness={0.9} />
+        </mesh>
+        <mesh castShadow receiveShadow position={[(womensEastEdge + W / 2) / 2, H / 2, -fz + 0.2]}>
+          <boxGeometry args={[womensEastLength, H, 0.4]} />
           <meshStandardMaterial color={STONE} roughness={0.9} />
         </mesh>
         <mesh castShadow receiveShadow position={[W / 2 - 0.2, H / 2, 0]}>
           <boxGeometry args={[0.4, H, D]} />
           <meshStandardMaterial color={STONE} roughness={0.9} />
         </mesh>
-        <mesh castShadow receiveShadow position={[-W / 2 + 0.2, H / 2, (-D / 2 + womensNorthEdge) / 2]}>
-          <boxGeometry args={[0.4, H, womensNorthLength]} />
+        <mesh castShadow receiveShadow position={[womensDoorX, (H + 5.8) / 2, -fz + 0.2]}>
+          <boxGeometry args={[womensDoorOpening, H - 5.8, 0.4]} />
           <meshStandardMaterial color={STONE} roughness={0.9} />
         </mesh>
-        <mesh castShadow receiveShadow position={[-W / 2 + 0.2, H / 2, (womensSouthEdge + D / 2) / 2]}>
-          <boxGeometry args={[0.4, H, womensSouthLength]} />
-          <meshStandardMaterial color={STONE} roughness={0.9} />
-        </mesh>
-        <mesh castShadow receiveShadow position={[-W / 2 + 0.2, (H + 3.4) / 2, womensDoorZ]}>
-          <boxGeometry args={[0.4, H - 3.4, womensDoorOpening]} />
-          <meshStandardMaterial color={STONE} roughness={0.9} />
-        </mesh>
-        {/* carved geometric band */}
-        <mesh position={[0, H - 0.9, 0]}>
-          <boxGeometry args={[W + 0.6, 1.8, D + 0.6]} />
-          <meshStandardMaterial color={BAND} roughness={0.95} />
-        </mesh>
-        <mesh position={[0, H * 0.5, 0]}>
-          <boxGeometry args={[W + 0.3, 0.3, D + 0.3]} />
-          <meshStandardMaterial color={STONE_DARK} />
-        </mesh>
+        {/* narrow facade courses; separate wall strips keep the sisters' rear doorway open */}
+        <Instances items={upperFacadeBands} geom="box" color={BAND} rough={0.95} />
+        <Instances items={middleFacadeBands} geom="box" color={STONE_DARK} />
         <mesh position={[0, H - 0.08, 0]} castShadow>
           <boxGeometry args={[W + 0.65, 0.18, D + 0.65]} />
           <meshStandardMaterial color="#d2c0a0" roughness={0.88} />
@@ -583,51 +634,37 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
         <Instances items={windowDetails.frames} geom="box" color="#4a4a44" rough={0.65} />
         <Instances items={windowDetails.mullions} geom="box" color="#c5ae84" rough={0.55} />
         <Instances items={pilasters} geom="box" color={STONE_DARK} />
-        {/* Recessed west-side women's entrance with its own awning and approach. */}
-        <group position={[-W / 2, 0, womensDoorZ]}>
-          <mesh position={[0.16, 1.58, 0]} castShadow>
-            <boxGeometry args={[0.12, 3.16, 2.8]} />
+        {/* Recessed rear entrance for sisters, facing away from the men's front entry. */}
+        <group position={[womensDoorX, 0, womensDoorZ]}>
+          <mesh position={[0, 1.58, 0.16]} castShadow>
+            <boxGeometry args={[2.8, 3.16, 0.12]} />
             <meshStandardMaterial color="#172536" roughness={0.65} />
           </mesh>
-          <mesh position={[0.08, 1.56, 0]}>
-            <boxGeometry args={[0.06, 2.82, 2.38]} />
+          <mesh position={[0, 1.56, 0.08]}>
+            <boxGeometry args={[2.38, 2.82, 0.06]} />
             <meshStandardMaterial color="#34465b" roughness={0.48} metalness={0.12} />
           </mesh>
-          <mesh position={[0.02, 1.55, 0]}>
-            <boxGeometry args={[0.08, 2.58, 0.045]} />
+          <mesh position={[0, 1.55, 0.02]}>
+            <boxGeometry args={[0.045, 2.58, 0.08]} />
             <meshStandardMaterial color="#c9a975" metalness={0.55} roughness={0.35} />
           </mesh>
-          {[-1.58, 1.58].map((z) => (
-            <mesh key={z} position={[-0.04, 1.62, z]}>
-              <boxGeometry args={[0.3, 3.25, 0.18]} />
+          {[-1.58, 1.58].map((x) => (
+            <mesh key={x} position={[x, 1.62, -0.04]}>
+              <boxGeometry args={[0.18, 3.25, 0.3]} />
               <meshStandardMaterial color={STONE_DARK} />
             </mesh>
           ))}
-          <mesh position={[-1.18, 3.48, 0]} castShadow>
-            <boxGeometry args={[2.25, 0.22, 4.5]} />
-            <meshStandardMaterial color="#202b3a" roughness={0.85} />
-          </mesh>
-          <mesh position={[-1.12, 3.2, 0]} castShadow>
-            <boxGeometry args={[1.9, 0.16, 4.15]} />
-            <meshStandardMaterial color="#303b49" roughness={0.8} />
-          </mesh>
-          {[-1.78, 1.78].map((z) => (
-            <mesh key={z} position={[-1.05, 2.95, z]} rotation-y={Math.PI / 2}>
-              <boxGeometry args={[0.14, 0.14, 0.9]} />
-              <meshStandardMaterial color="#202b3a" />
-            </mesh>
-          ))}
           {[0.18, 0.39, 0.58].map((y, i) => (
-            <mesh key={y} position={[-1.15 - i * 0.45, y, 0]} castShadow>
-              <boxGeometry args={[0.8, 0.2, 3.35 - i * 0.3]} />
+            <mesh key={y} position={[0, y, -1.15 - i * 0.45]} castShadow>
+              <boxGeometry args={[3.35 - i * 0.3, 0.2, 0.8]} />
               <meshStandardMaterial color={i === 0 ? "#d8c6a8" : i === 1 ? "#b9a783" : "#9d927d"} />
             </mesh>
           ))}
         </group>
-        {/* larger blue-and-stone arch frames the sisters' side as a grand entrance */}
-        <group position={[-W / 2 - 0.68, 0, womensDoorZ]}>
+        {/* larger blue-and-stone arch frames the rear sisters' entrance */}
+        <group position={[womensDoorX, 0, womensDoorZ - 0.68]}>
           {[-1, 1].map((side) => (
-            <group key={`sisters-portal-pier-${side}`} position={[0, 0, side * 3.25]}>
+            <group key={`sisters-portal-pier-${side}`} position={[side * 3.25, 0, 0]}>
               <mesh position={[0, 2.45, 0]} castShadow>
                 <boxGeometry args={[0.92, 4.9, 0.78]} />
                 <meshStandardMaterial color={TILE} roughness={0.46} metalness={0.12} />
@@ -642,11 +679,11 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
               </mesh>
             </group>
           ))}
-          <mesh position={[0, 4.65, 0]} rotation-y={Math.PI / 2} castShadow>
-            <torusGeometry args={[3.25, 0.36, 10, 32, Math.PI]} />
+              <mesh position={[0, 1.75, 0]} castShadow>
+                <torusGeometry args={[3.25, 0.36, 10, 32, Math.PI]} />
             <meshStandardMaterial color={TILE} roughness={0.44} metalness={0.12} side={THREE.DoubleSide} />
           </mesh>
-          <mesh position={[-0.04, 4.65, 0]} rotation-y={Math.PI / 2}>
+          <mesh position={[0, 1.75, -0.04]}>
             <torusGeometry args={[2.86, 0.095, 8, 32, Math.PI]} />
             <meshStandardMaterial color="#d7c291" metalness={0.35} roughness={0.42} side={THREE.DoubleSide} />
           </mesh>
@@ -676,7 +713,7 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
         </group>
         <Arcade x0={pw / 2 + 0.6} x1={W * 0.36} z={fz + 3.6} h={5} />
         <Arcade x0={-W * 0.36} x1={-pw / 2 - 0.6} z={fz + 3.6} h={5} />
-        <Minaret p={[-W / 2 - 7.2, 0, womensDoorZ - 13]} h={H + 9} />
+        <Minaret p={[womensDoorX - 14, 0, womensDoorZ - 9]} h={H + 9} />
       </FadeGroup>
       <FadeGroup factor={roof} lift={14}>
         <mesh receiveShadow castShadow position={[0, H + 0.1, 0]}>
@@ -1127,7 +1164,13 @@ export function sceneDims(scene: Scene) {
 
 export function defaultGoal(scene: Scene, mode: ViewMode, level?: number | null): CameraGoal {
   const { W, D, H } = sceneDims(scene);
-  if (mode === "exterior") return { key: `ext-${Date.now()}`, position: [W * 0.85, H * 1.9, D * 1.45], target: [0, H * 0.35, 0] };
+  if (mode === "exterior") {
+    return {
+      key: `ext-${Date.now()}`,
+      position: [-W * 0.82, H * 1.82, D * 1.42],
+      target: [-W * 0.1, H * 0.35, 0],
+    };
+  }
   const f = scene.floors.find((x) => x.level === level) ?? scene.floors[0];
   const y = f ? f.elevation : 0;
   return { key: `int-${level}-${Date.now()}`, position: [W * 0.45, y + H * 3.4, D * 1.05], target: [0, y, 0] };
@@ -1139,16 +1182,16 @@ export function roomGoal(room: Room): CameraGoal {
   if (room.key === "wudu") {
     return {
       key: `room-${room.key}-${Date.now()}`,
-      position: [x, y + 3.2, z + d * 1.25],
-      target: [x, y - 0.3, z],
+      position: [x + w * 0.22, y + 1.8, z + d * 0.3],
+      target: [x, y - h * 0.22, z],
       lift: 0,
     };
   }
   if (room.key === "prayer-hall") {
     return {
       key: `room-${room.key}-${Date.now()}`,
-      position: [x + w * 0.22, y - h / 2 + 2, z + d * 1.2],
-      target: [x, y - h / 2 + h * 1.25, z - d * 0.05],
+      position: [x + w * 0.3, y - h / 2 + 6.6, z + d * 0.45],
+      target: [x, y - h / 2 + h * 0.68, z - d * 0.15],
       lift: 0,
     };
   }
@@ -1157,13 +1200,21 @@ export function roomGoal(room: Room): CameraGoal {
     const centerY = gymHeight / 2;
     return {
       key: `room-${room.key}-${Date.now()}`,
-      position: [x + w * 0.46, centerY + 5.8, z + d * 0.7],
+      position: [x, centerY + 2.8, z + d * 0.34],
       target: [x, centerY, z],
       lift: 0,
     };
   }
+  if (["side-room-l1", "annex-east-l1", "sisters-prayer-west-l2", "sisters-prayer-l2"].includes(room.key)) {
+    return {
+      key: `room-${room.key}-${Date.now()}`,
+      position: [x + w * 0.24, y + 1.6, z + d * 0.3],
+      target: [x, y, z],
+      lift: 0,
+    };
+  }
   const r = Math.max(w, d, h);
-  return { key: `room-${room.key}-${Date.now()}`, position: [x + r * 0.7 + 4, y + r * 1.1 + 8, z + r * 1.1 + 8], target: [x, y - h / 4, z] };
+  return { key: `room-${room.key}-${Date.now()}`, position: [x + w * 0.24, y + h * 0.22, z + d * 0.3], target: [x, y - h / 4, z] };
 }
 
 function Stage(p: MosqueSceneProps) {
@@ -1172,9 +1223,25 @@ function Stage(p: MosqueSceneProps) {
   const levelOf = useMemo(() => Object.fromEntries(scene.floors.map((f) => [f.key, f.level])), [scene.floors]);
   const showRooms = mode === "interior" || roofOff;
   const visibleRoom = (r: Room) => floorLevel == null || (levelOf[r.floorKey] ?? 1) <= floorLevel;
-  const shell = mode === "interior" ? 0.1 : 1;
+  const shell = mode === "interior" ? 0.025 : 1;
   const roof = roofOff || mode === "interior" ? 0 : 1;
   const modelUrl = assetUrl(scene.modelUrl);
+  const cameraGoal = mode === "interior" ? rotateLayoutGoal(p.goal) : p.goal;
+  const layoutHotspots = p.showHotspots === false
+    ? []
+    : scene.hotspots.filter((hotspot) => {
+        if (!hotspot.roomKey) return false;
+        const room = scene.rooms.find((candidate) => candidate.key === hotspot.roomKey);
+        if (!room) return false;
+        if (mode === "interior" && selectedRoom === hotspot.roomKey) return false;
+        return showRooms && visibleRoom(room);
+      });
+  const worldHotspots = p.showHotspots === false
+    ? []
+    : scene.hotspots.filter((hotspot) => !hotspot.roomKey || !scene.rooms.some((room) => room.key === hotspot.roomKey));
+  const sistersEntranceHotspot = mode === "exterior" && p.showHotspots !== false
+    ? scene.hotspots.find((hotspot) => hotspot.roomKey === "womens-entrance-l1")
+    : undefined;
   return (
     <>
       <color attach="background" args={["#13213a"]} />
@@ -1203,48 +1270,58 @@ function Stage(p: MosqueSceneProps) {
       ) : (
         <Exterior W={W} D={D} H={H} shell={shell} roof={roof} />
       )}
-      <FadeGroup factor={mode === "interior" ? 1 : 0}>
-        {scene.floors
-          .filter((f) => f.elevation > 0.1 && (floorLevel == null || f.level <= floorLevel))
-          .map((f) => (
-            <mesh key={f.key} position={[0, f.elevation - 0.1, 0]} receiveShadow>
-              <boxGeometry args={[W - 0.8, 0.2, D - 0.8]} />
-              <meshStandardMaterial color="#efe4cf" transparent opacity={0.22} />
-            </mesh>
-          ))}
-        <mesh position={[0, 0.05, 0]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[W - 0.8, D - 0.8]} />
-          <meshStandardMaterial color="#e8dcc4" transparent opacity={0.9} />
-        </mesh>
-      </FadeGroup>
-      {showRooms &&
-        scene.rooms.filter(visibleRoom).map((r) => (
-          <RoomVolume
-            key={r.key}
-            room={r}
-            gymRoom={scene.rooms.find((candidate) => candidate.key === "gym")}
-            renderGym={selectedRoom === "gym-gallery" ? r.key === "gym-gallery" : r.key === "gym"}
-            state={selectedRoom === r.key ? "selected" : hoveredRoom === r.key ? "hover" : selectedRoom ? "dim" : "idle"}
-            onHover={(k) => p.interactive !== false && p.onHoverRoom?.(k)}
-            onSelect={(k) => p.interactive !== false && p.onSelectRoom?.(k)}
-          />
-        ))}
-      {p.showHotspots !== false &&
-        scene.hotspots
-          .filter((h) => {
-            if (mode === "interior" && selectedRoom === h.roomKey) return false;
-            if (!h.roomKey) return mode === "exterior" || true;
-            const r = scene.rooms.find((x) => x.key === h.roomKey);
-            return !r || (showRooms && visibleRoom(r));
-          })
-          .map((h) => (
-            <HotspotMarker
-              key={h.id}
-              h={h}
-              onClick={(x) => p.onHotspot?.(x)}
-              onHover={(x) => p.onHoverHotspot?.(x)}
+      <group rotation-y={-Math.PI / 2}>
+        <FadeGroup factor={mode === "interior" ? 1 : 0}>
+          {scene.floors
+            .filter((f) => f.elevation > 0.1 && (floorLevel == null || f.level <= floorLevel))
+            .map((f) => (
+              <mesh key={f.key} position={[0, f.elevation - 0.1, 0]} receiveShadow>
+                <boxGeometry args={[W - 0.8, 0.2, D - 0.8]} />
+                <meshStandardMaterial color="#efe4cf" transparent opacity={0.22} />
+              </mesh>
+            ))}
+          <mesh position={[0, 0.05, 0]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[W - 0.8, D - 0.8]} />
+            <meshStandardMaterial color="#e8dcc4" transparent opacity={0.9} />
+          </mesh>
+        </FadeGroup>
+        {showRooms &&
+          scene.rooms.filter(visibleRoom).map((r) => (
+            <RoomVolume
+              key={r.key}
+              room={r}
+              gymRoom={scene.rooms.find((candidate) => candidate.key === "gym")}
+              renderGym={selectedRoom === "gym-gallery" ? r.key === "gym-gallery" : r.key === "gym"}
+              state={selectedRoom === r.key ? "selected" : hoveredRoom === r.key ? "hover" : selectedRoom ? "dim" : "idle"}
+              onHover={(k) => p.interactive !== false && p.onHoverRoom?.(k)}
+              onSelect={(k) => p.interactive !== false && p.onSelectRoom?.(k)}
             />
           ))}
+        {layoutHotspots.map((h) => (
+          <HotspotMarker
+            key={h.id}
+            h={h}
+            onClick={(x) => p.onHotspot?.(x)}
+            onHover={(x) => p.onHoverHotspot?.(x)}
+          />
+        ))}
+      </group>
+      {worldHotspots.map((h) => (
+        <HotspotMarker
+          key={h.id}
+          h={h}
+          onClick={(x) => p.onHotspot?.(x)}
+          onHover={(x) => p.onHoverHotspot?.(x)}
+        />
+      ))}
+      {sistersEntranceHotspot && (
+        <HotspotMarker
+          key={`${sistersEntranceHotspot.id}-exterior`}
+          h={{ ...sistersEntranceHotspot, position: [W * 0.16, 3.7, -D / 2 - 1] }}
+          onClick={(x) => p.onHotspot?.(x)}
+          onHover={(x) => p.onHoverHotspot?.(x)}
+        />
+      )}
       <OrbitControls
         makeDefault
         enableDamping
@@ -1256,13 +1333,14 @@ function Stage(p: MosqueSceneProps) {
         maxDistance={220}
         enabled={p.interactive !== false}
       />
-      <CameraRig goal={p.goal} instant={!!p.reducedMotion} />
+      <CameraRig goal={cameraGoal ?? null} instant={!!p.reducedMotion} />
     </>
   );
 }
 
 export default function MosqueScene(props: MosqueSceneProps) {
-  const init = props.goal ?? defaultGoal(props.scene, "exterior");
+  const rawInit = props.goal ?? defaultGoal(props.scene, props.mode);
+  const init = props.mode === "interior" ? rotateLayoutGoal(rawInit) ?? rawInit : rawInit;
   const { W, D } = sceneDims(props.scene);
   return (
     <Canvas

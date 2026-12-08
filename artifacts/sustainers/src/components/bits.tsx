@@ -181,7 +181,7 @@ export function MissionCard({ m, orgSlug, index = 0, feature }: { m: Mission; or
             <ProgressBar raised={m.raisedCents} goal={m.goalCents} tone={m.kind === "capital" ? "accent" : "primary"} />
             <div className="flex justify-between text-sm">
               <span className="font-semibold tabular-nums" data-testid={`text-raised-${m.slug}`}>{money(m.raisedCents)}</span>
-              <span className="text-muted-foreground tabular-nums">of {money(m.goalCents)} · {m.donorCount} donors</span>
+              <span className="text-muted-foreground tabular-nums">of {money(m.goalCents)} {m.kind === "operating" ? "annual cost" : "goal"} · {m.donorCount} donors</span>
             </div>
           </div>
         </div>
