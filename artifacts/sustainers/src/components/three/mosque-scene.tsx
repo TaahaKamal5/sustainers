@@ -362,6 +362,10 @@ function AngledWing({
         const dz = next[1] - point[1];
         const length = Math.hypot(dx, dz);
         return {
+          startX: point[0],
+          startZ: point[1],
+          dx,
+          dz,
           centerX: (point[0] + next[0]) / 2,
           centerZ: (point[1] + next[1]) / 2,
           length,
@@ -378,15 +382,18 @@ function AngledWing({
         if (edge.length < 7) return [];
         const count = Math.min(3, Math.max(1, Math.floor(edge.length / 6)));
         const width = Math.min(1.9, (edge.length / (count + 1)) * 0.48);
-        return Array.from({ length: count }, (_, index) => ({
-          x: edge.centerX + ((index + 1) / (count + 1) - 0.5) * edge.length,
-          y: height * 0.4,
-          z: edge.centerZ,
-          width,
-          rotationY: edge.rotationY,
-          normalX: edge.normalX,
-          normalZ: edge.normalZ,
-        }));
+        return Array.from({ length: count }, (_, index) => {
+          const t = (index + 1) / (count + 1);
+          return {
+            x: edge.startX + edge.dx * t,
+            y: height * 0.4,
+            z: edge.startZ + edge.dz * t,
+            width,
+            rotationY: edge.rotationY,
+            normalX: edge.normalX,
+            normalZ: edge.normalZ,
+          };
+        });
       }),
     [edges, height],
   );
@@ -534,7 +541,7 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) out.push({ p: [-W * 0.38 + i * 3.4, H + 0.35, -D * 0.38 + j * 3.4], s: [1, 0.3, 1] });
     return out;
   }, [W, D, H]);
-  const rearWings = useMemo(
+  const angledWings = useMemo(
     () => [
       {
         id: "angled-west-gym-wing",
@@ -587,7 +594,7 @@ function Exterior({ W, D, H, shell, roof }: { W: number; D: number; H: number; s
   }, [windows]);
   return (
     <group>
-      {rearWings.map((wing) => (
+      {angledWings.map((wing) => (
         <AngledWing
           key={wing.id}
           points={wing.points}
@@ -1317,7 +1324,7 @@ function Stage(p: MosqueSceneProps) {
       {sistersEntranceHotspot && (
         <HotspotMarker
           key={`${sistersEntranceHotspot.id}-exterior`}
-          h={{ ...sistersEntranceHotspot, position: [W * 0.16, 3.7, -D / 2 - 1] }}
+          h={{ ...sistersEntranceHotspot, position: [W * 0.16, 0.7, -D / 2 - 3.8] }}
           onClick={(x) => p.onHotspot?.(x)}
           onHover={(x) => p.onHoverHotspot?.(x)}
         />
