@@ -64,6 +64,8 @@ export default function ExplorePage() {
   const focusWomensEntrance = useCallback((instant = false) => {
     if (!scene) return;
     const width = scene.footprint?.width ?? 64;
+    const depth = scene.footprint?.depth ?? 64;
+    const entranceZ = -depth / 2 + 10;
     const entranceHotspot = scene.hotspots.find((h) => h.roomKey === "womens-entrance-l1") ?? null;
     setMode("exterior");
     setRoofOff(false);
@@ -74,8 +76,8 @@ export default function ExplorePage() {
     setHotspot(entranceHotspot);
     setGoal({
       key: `womens-entrance-${Date.now()}`,
-      position: [-width / 2 - 11, 5.5, -13],
-      target: [-width / 2 - 0.45, 1.9, -10],
+      position: [-width / 2 - 39, 18, entranceZ - 13],
+      target: [-width / 2 - 5, 12, entranceZ - 8],
       lift: 0,
       instant,
     });

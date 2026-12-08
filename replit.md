@@ -49,7 +49,7 @@ Multi-mosque fundraising platform ("Sustain the spaces that sustain us"). Donors
 - Upload URLs require a signed-in owner/admin/editor and raster image types only; served objects are forced to safe types with nosniff + sandbox CSP (no SVG/HTML).
 - Donation ids are private receipt tokens; public feeds expose only a one-way derived id.
 - First-owner claim and owner role changes run in transactions that lock the organization row; there is always at least one owner. Concurrency check: `artifacts/api-server/tests/claim-race.ts`.
-- The IAA scene layout follows the user-supplied two-floor diagrams. Plans have no scale, so dimensions remain illustrative; the upper main prayer hall open-to-below note is explicitly assumed, and angled clinic/classroom volumes remain provisional. The main entrance serves the men's lobby; the west-side entrance serves the women's lobby.
+- The IAA scene layout follows the user-supplied two-floor diagrams. Plans have no scale, so dimensions remain illustrative; the upper main prayer hall open-to-below note is explicitly assumed, and angled clinic/classroom volumes remain provisional. The main entrance faces the front and serves the men's lobby; the separate women's entrance is on the rear portion of the west-side wall and faces west.
 - Scene baseline upgrades use `organizations.scene_layout_revision`; the seed applies each geometry revision once, then preserves subsequent admin edits.
 
 ## Pointers
