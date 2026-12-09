@@ -44,7 +44,7 @@ Multi-mosque fundraising platform ("Sustain the spaces that sustain us"). Donors
 
 ## Gotchas
 
-- IAA figures are demo data (`organizations.is_demo_data`); keep the "Demo figures" labels visible. Rooms flagged provisional must stay labeled as unconfirmed.
+- IAA figures are sample data (`organizations.is_demo_data`); keep the "Sample figures" disclosures visible. Rooms flagged provisional must stay labeled as unconfirmed.
 - CSV export is a plain link (`/api/admin/orgs/:slug/donations/export.csv`), authenticated by the Clerk session cookie.
 - Upload URLs require a signed-in owner/admin/editor and raster image types only; served objects are forced to safe types with nosniff + sandbox CSP (no SVG/HTML).
 - Donation ids are private receipt tokens; public feeds expose only a one-way derived id.

@@ -6,7 +6,7 @@ import heroImg from "@assets/generated_images/hero_maghrib.jpg";
 import wuduImg from "@assets/generated_images/wudu.jpg";
 import hallImg from "@assets/generated_images/prayer_hall.jpg";
 import { Page } from "@/components/site-shell";
-import { CountUp, DemoBadge, ErrorState, Eyebrow, ProgressBar, Reveal, Sk } from "@/components/bits";
+import { CountUp, SampleBadge, ErrorState, Eyebrow, ProgressBar, Reveal, Sk } from "@/components/bits";
 import { assetUrl, usePageMeta } from "@/lib/format";
 
 const KEEPS = [
@@ -88,7 +88,7 @@ export default function Landing() {
               </Link>
             </Reveal>
             <div className="flex flex-col justify-center gap-8">
-              {featured.isDemoData && <DemoBadge className="self-start" />}
+              {featured.isDemoData && <SampleBadge className="self-start" />}
               {impact ? (
                 <>
                   <Reveal>

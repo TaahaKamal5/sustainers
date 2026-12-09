@@ -832,7 +832,7 @@ async function main() {
         isActive: true,
         isDemoData: true,
         demoDisclaimer:
-          "Demo figures: goals, totals, and donor activity shown here are sample data for this preview and do not represent the Islamic Association of Allen's actual finances.",
+          "Goals, totals, and donor activity shown here are sample figures for this preview and do not represent the Islamic Association of Allen's actual finances.",
         sceneName: "IAA Masjid",
         sceneDisclaimer:
           "The room layout follows the supplied IAA floor plans. The plans have no scale, so 3D dimensions are illustrative and not a survey. The upper prayer hall opening is marked assumed in the source plan.",

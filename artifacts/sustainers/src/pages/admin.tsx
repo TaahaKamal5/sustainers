@@ -302,7 +302,7 @@ function OrgSettings({ orgSlug }: { orgSlug: string }) {
     if (q.data && loadedFor !== orgSlug) {
       const o = q.data;
       setLoadedFor(orgSlug);
-      setF({ name: o.name, shortName: o.shortName, tagline: o.tagline, description: o.description, address: o.address, websiteUrl: o.websiteUrl ?? "", heroImageUrl: o.heroImageUrl ?? null, logoUrl: o.logoUrl ?? null, sceneDisclaimer: o.sceneDisclaimer, demoDisclaimer: o.demoDisclaimer, isDemoData: o.isDemoData });
+      setF({ name: o.name, shortName: o.shortName, tagline: o.tagline, description: o.description, address: o.address, websiteUrl: o.websiteUrl ?? "", heroImageUrl: o.heroImageUrl ?? null, logoUrl: o.logoUrl ?? null, sceneDisclaimer: o.sceneDisclaimer, demoDisclaimer: o.demoDisclaimer.replace(/\bdemo\b/gi, "sample"), isDemoData: o.isDemoData });
     }
   }, [q.data, orgSlug, loadedFor]);
   if (!q.data) return <Sk className="h-96" />;
@@ -332,9 +332,9 @@ function OrgSettings({ orgSlug }: { orgSlug: string }) {
         <ImageField label="Hero image" value={f.heroImageUrl as string | null} onChange={(v) => setF({ ...f, heroImageUrl: v })} testId="upload-hero" />
         <ImageField label="Logo" value={f.logoUrl as string | null} onChange={(v) => setF({ ...f, logoUrl: v })} testId="upload-logo" />
         <div className="md:col-span-2"><Field label="3D model disclaimer"><textarea rows={2} className={inputCls} value={(f.sceneDisclaimer as string) ?? ""} onChange={set("sceneDisclaimer")} /></Field></div>
-        <div className="md:col-span-2"><Field label="Demo disclaimer"><textarea rows={2} className={inputCls} value={(f.demoDisclaimer as string) ?? ""} onChange={set("demoDisclaimer")} /></Field></div>
+        <div className="md:col-span-2"><Field label="Sample data notice"><textarea rows={2} className={inputCls} value={(f.demoDisclaimer as string) ?? ""} onChange={set("demoDisclaimer")} /></Field></div>
         <div className="flex items-center justify-between rounded-2xl border p-4 md:col-span-2">
-          <div><div className="font-medium">Demo figures</div><div className="text-sm text-muted-foreground">Label every total as demo data. Turn off only when figures are real.</div></div>
+          <div><div className="font-medium">Sample figures</div><div className="text-sm text-muted-foreground">Mark sample totals clearly. Turn this off only when figures are verified.</div></div>
           <Toggle checked={!!f.isDemoData} onChange={(v) => setF({ ...f, isDemoData: v })} testId="toggle-org-demo" />
         </div>
       </div>
@@ -452,7 +452,7 @@ function Missions({ orgSlug }: { orgSlug: string }) {
             <div key={m.id} className="flex flex-wrap items-center gap-4 border-b p-4 last:border-0" data-testid={`row-admin-mission-${m.id}`}>
               <div className="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-lg tile-blue text-white">{m.imageUrl ? <img src={assetUrl(m.imageUrl)} alt="" className="h-full w-full object-cover" /> : <MissionIcon name={m.icon} className="h-5 w-5" />}</div>
               <div className="min-w-[200px] flex-1">
-                <div className="flex items-center gap-2"><span className="font-medium">{m.title}</span>{m.isDemo && <span className="rounded bg-accent/15 px-1.5 text-[10px] uppercase text-[hsl(28_60%_35%)]">demo</span>}</div>
+                <div className="flex items-center gap-2"><span className="font-medium">{m.title}</span>{m.isDemo && <span className="rounded bg-accent/15 px-1.5 text-[10px] uppercase text-[hsl(28_60%_35%)]">sample</span>}</div>
                 <div className="text-xs text-muted-foreground">{m.campaignName} · {money(m.raisedCents)} of {money(m.goalCents)} · {m.roomKeys.length} rooms</div>
               </div>
               <div className="flex items-center gap-2 text-xs"><span className="text-muted-foreground">{m.isActive ? "Active" : "Hidden"}</span><Toggle checked={m.isActive} onChange={(v) => update.mutate({ orgSlug, missionId: m.id, data: { isActive: v } }, { onSuccess: refresh })} testId={`toggle-mission-active-${m.id}`} /></div>
@@ -477,7 +477,7 @@ function Missions({ orgSlug }: { orgSlug: string }) {
               <div className="md:col-span-2"><Field label="Impact statements" hint="One per line"><textarea rows={3} className={inputCls} value={edit.impactText} onChange={(e) => setEdit({ ...edit, impactText: e.target.value })} /></Field></div>
               <div className="md:col-span-2"><ImageField label="Image" value={edit.imageUrl} onChange={(v) => setEdit({ ...edit, imageUrl: v })} testId="upload-mission-image" /></div>
               <div className="flex items-center justify-between rounded-xl border p-3"><span className="text-sm">Active</span><Toggle checked={edit.isActive ?? true} onChange={(v) => setEdit({ ...edit, isActive: v })} /></div>
-              <div className="flex items-center justify-between rounded-xl border p-3"><span className="text-sm">Demo figures</span><Toggle checked={edit.isDemo ?? false} onChange={(v) => setEdit({ ...edit, isDemo: v })} /></div>
+              <div className="flex items-center justify-between rounded-xl border p-3"><span className="text-sm">Sample figures</span><Toggle checked={edit.isDemo ?? false} onChange={(v) => setEdit({ ...edit, isDemo: v })} /></div>
             </div>
           )}
           <DialogFooter><Btn variant="ghost" onClick={() => setEdit(null)}>Cancel</Btn><Btn onClick={save} disabled={create.isPending || update.isPending || !edit?.title || !edit?.campaignId} data-testid="button-save-mission">Save mission</Btn></DialogFooter>

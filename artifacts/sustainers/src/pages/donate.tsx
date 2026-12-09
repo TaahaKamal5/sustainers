@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Page } from "@/components/site-shell";
-import { AnnualSustainingFact, DemoNotice, ErrorState, MissionIcon, ProgressBar, Sk } from "@/components/bits";
+import { AnnualSustainingFact, SampleNotice, ErrorState, MissionIcon, ProgressBar, Sk } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { money, usePageMeta } from "@/lib/format";
 
@@ -128,7 +128,7 @@ export default function DonatePage() {
               ))}
             </ol>
 
-            {org?.isDemoData && <div className="mb-8"><DemoNotice text={org.demoDisclaimer} /></div>}
+            {org?.isDemoData && <div className="mb-8"><SampleNotice text={org.demoDisclaimer} /></div>}
 
             <AnimatePresence mode="wait">
               <motion.div key={step} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>
@@ -244,7 +244,7 @@ export default function DonatePage() {
 
                 {step === 4 && pending && (
                   <div>
-                    <h1 className="text-4xl md:text-5xl">Demo checkout</h1>
+                    <h1 className="text-4xl md:text-5xl">Sample checkout</h1>
                     <div className="mt-8 overflow-hidden rounded-3xl border bg-card">
                       <div className="tile-blue relative p-6 text-white">
                         <div className="absolute inset-0 girih opacity-60" />
@@ -263,7 +263,7 @@ export default function DonatePage() {
                             <motion.div key="pay" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                               <button onClick={() => pay("succeed")} disabled={confirm.isPending} data-testid="button-complete-payment" className="flex w-full items-center justify-center gap-2 rounded-full bg-primary py-4 font-semibold text-primary-foreground disabled:opacity-70">
                                 {confirm.isPending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Lock className="h-4 w-4" />}
-                                Complete demo payment
+                                Complete sample payment
                               </button>
                               <button onClick={() => pay("fail")} disabled={confirm.isPending} data-testid="button-simulate-decline" className="mt-3 w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline">
                                 Simulate a declined payment
@@ -353,7 +353,7 @@ export function DonationReceiptPage() {
                 ["Receipt", d.id.slice(0, 12).toUpperCase()],
                 ["Date", new Date(d.confirmedAt ?? d.createdAt).toLocaleString()],
                 ["Shown as", d.isAnonymous ? "Anonymous" : d.donorName ?? "Anonymous"],
-                ["Payment", d.isDemo ? "Simulated demo, no card charged" : d.provider],
+                ["Payment", d.isDemo ? "Sample payment; no card charged" : d.provider],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between border-b border-white/10 py-2.5 last:border-0"><span className="text-white/50">{k}</span><span>{v}</span></div>
               ))}

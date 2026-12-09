@@ -7,7 +7,7 @@ import {
 } from "@workspace/api-client-react";
 import heroImg from "@assets/generated_images/hero_maghrib.jpg";
 import { Page } from "@/components/site-shell";
-import { CountUp, DemoBadge, DemoNotice, ErrorState, Eyebrow, MissionCard, ProgressBar, Reveal, Sk } from "@/components/bits";
+import { CountUp, SampleBadge, SampleNotice, ErrorState, Eyebrow, MissionCard, ProgressBar, Reveal, Sk } from "@/components/bits";
 import { DonorFeed } from "@/components/donor-feed";
 import { assetUrl, money, usePageMeta } from "@/lib/format";
 import NotFound from "@/pages/not-found";
@@ -40,7 +40,7 @@ export default function OrgHome() {
               <div className="rise flex flex-wrap items-center gap-3 text-sm text-white/70">
                 {org.logoUrl && <img src={assetUrl(org.logoUrl)} alt="" className="h-10 w-10 rounded-full bg-white/10 object-contain p-1" />}
                 <MapPin className="h-4 w-4" /> {org.address || `${org.city}, ${org.state}`}
-                {org.isDemoData && <DemoBadge dark />}
+                {org.isDemoData && <SampleBadge dark />}
               </div>
               <h1 className="rise mt-4 max-w-4xl text-[clamp(2.6rem,7vw,6.5rem)] font-light leading-[0.95]" style={{ animationDelay: ".15s" }}>{org.name}</h1>
               <p className="rise mt-5 max-w-xl text-lg text-white/75" style={{ animationDelay: ".3s" }}>{org.tagline}</p>
@@ -59,7 +59,7 @@ export default function OrgHome() {
 
       {/* FUNDS */}
       <section className="mx-auto max-w-7xl px-5 py-20 md:px-8">
-        {org?.isDemoData && <div className="mb-10"><DemoNotice text={org.demoDisclaimer} /></div>}
+        {org?.isDemoData && <div className="mb-10"><SampleNotice text={org.demoDisclaimer} /></div>}
         <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr]">
           <Reveal>
             <Eyebrow>Operating fund</Eyebrow>

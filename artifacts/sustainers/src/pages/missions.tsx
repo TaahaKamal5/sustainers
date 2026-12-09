@@ -1,7 +1,7 @@
 import { Link, useParams } from "wouter";
 import { getListMissionsQueryKey, useGetOrganization, useListMissions } from "@workspace/api-client-react";
 import { Page } from "@/components/site-shell";
-import { DemoNotice, EmptyState, ErrorState, Eyebrow, MissionCard, Reveal, Sk } from "@/components/bits";
+import { SampleNotice, EmptyState, ErrorState, Eyebrow, MissionCard, Reveal, Sk } from "@/components/bits";
 import { usePageMeta } from "@/lib/format";
 
 export default function MissionsPage() {
@@ -20,7 +20,7 @@ export default function MissionsPage() {
           <h1 className="mt-3 max-w-3xl text-5xl font-light md:text-7xl">Every gift has an address.</h1>
           <p className="mt-4 max-w-xl text-lg text-muted-foreground">Operating missions keep the building alive day to day. The capital project is a separate fund and is never added to the operating totals.</p>
         </Reveal>
-        {org?.isDemoData && <div className="mt-8"><DemoNotice text={org.demoDisclaimer} /></div>}
+        {org?.isDemoData && <div className="mt-8"><SampleNotice text={org.demoDisclaimer} /></div>}
       </section>
       {q.isError ? (
         <ErrorState onRetry={() => q.refetch()} />

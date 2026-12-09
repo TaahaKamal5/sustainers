@@ -141,7 +141,7 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
         <span className={cn("eyebrow text-white/70", preview && "!text-[7px]")}>Live</span>
       </div>
       {org?.isDemoData && (
-        <div className={cn("absolute left-[3cqw] top-[4cqh] eyebrow text-amber-100/60", preview && "left-2 top-2 !text-[7px]")}>Demo figures · not real {org.shortName} finances</div>
+        <div className={cn("absolute left-[3cqw] top-[4cqh] eyebrow text-amber-100/60", preview && "left-2 top-2 !text-[7px]")}>Sample figures · not verified {org.shortName} finances</div>
       )}
       <AnimatePresence>
         {state.showDonorFeed && recent.length > 0 && (

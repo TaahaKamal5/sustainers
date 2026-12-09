@@ -10,7 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import MosqueScene, { defaultGoal, roomGoal, type CameraGoal, type ViewMode } from "@/components/three/mosque-scene";
 import { MissionPath } from "@/components/mission-path";
-import { AnnualSustainingFact, DemoBadge, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
+import { AnnualSustainingFact, SampleBadge, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { hasWebGL, money, prefersReducedMotion, usePageMeta } from "@/lib/format";
 
@@ -394,7 +394,7 @@ export default function ExplorePage() {
                       <div className="flex items-center gap-2">
                         <MissionIcon name={roomMission.icon} className="h-5 w-5 text-primary" />
                         <div className="font-display text-lg leading-tight">{roomMission.title}</div>
-                        {roomMission.isDemo && <DemoBadge className="ml-auto" />}
+                        {roomMission.isDemo && <SampleBadge className="ml-auto" />}
                       </div>
                       <p className="text-sm text-muted-foreground">{roomMission.summary}</p>
                       <AnnualSustainingFact goalCents={roomMission.goalCents} kind={roomMission.kind} compact />
