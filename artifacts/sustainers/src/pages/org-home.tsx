@@ -5,9 +5,9 @@ import {
   getGetImpactSummaryQueryKey, getListMissionsQueryKey, getListRecentDonationsQueryKey,
   useGetImpactSummary, useGetOrganization, useListMissions, useListRecentDonations,
 } from "@workspace/api-client-react";
-import heroImg from "@assets/generated_images/hero_maghrib.jpg";
+import exteriorImg from "@assets/front2_1796707177939.png";
 import { Page } from "@/components/site-shell";
-import { CountUp, SampleBadge, SampleNotice, ErrorState, Eyebrow, MissionCard, ProgressBar, Reveal, Sk } from "@/components/bits";
+import { CountUp, PlanningBadge, PlanningNotice, ErrorState, Eyebrow, MissionCard, ProgressBar, Reveal, Sk } from "@/components/bits";
 import { DonorFeed } from "@/components/donor-feed";
 import { assetUrl, money, usePageMeta } from "@/lib/format";
 import NotFound from "@/pages/not-found";
@@ -31,16 +31,15 @@ export default function OrgHome() {
   return (
     <Page overlay orgSlug={orgSlug} orgName={org?.shortName}>
       <section className="relative min-h-[88dvh] overflow-hidden maghrib text-[hsl(38_40%_94%)]">
-        <motion.img src={assetUrl(org?.heroImageUrl) ?? heroImg} alt="" className="absolute inset-0 h-full w-full object-cover" initial={{ scale: 1.08, opacity: 0 }} animate={{ scale: 1, opacity: 0.75 }} transition={{ duration: 2.6 }} />
+        <motion.img src={orgSlug === "iaa" ? exteriorImg : assetUrl(org?.heroImageUrl) ?? exteriorImg} alt={orgSlug === "iaa" ? "Exterior of the Islamic Association of Allen" : ""} className="absolute inset-0 h-full w-full object-cover" initial={{ scale: 1.08, opacity: 0 }} animate={{ scale: 1, opacity: 0.75 }} transition={{ duration: 2.6 }} />
         <div className="absolute inset-0 bg-gradient-to-t from-[hsl(218_60%_8%/.95)] via-[hsl(218_55%_10%/.35)] to-[hsl(218_60%_8%/.6)]" />
-        {!org?.heroImageUrl && <p className="absolute bottom-3 right-4 z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Illustrative image, not a photo of IAA</p>}
         <div className="relative mx-auto flex min-h-[88dvh] max-w-7xl flex-col justify-end px-5 pb-16 pt-28 md:px-8">
           {org ? (
             <>
               <div className="rise flex flex-wrap items-center gap-3 text-sm text-white/70">
                 {org.logoUrl && <img src={assetUrl(org.logoUrl)} alt="" className="h-10 w-10 rounded-full bg-white/10 object-contain p-1" />}
                 <MapPin className="h-4 w-4" /> {org.address || `${org.city}, ${org.state}`}
-                {org.isDemoData && <SampleBadge dark />}
+                {org.isDemoData && <PlanningBadge dark />}
               </div>
               <h1 className="rise mt-4 max-w-4xl text-[clamp(2.6rem,7vw,6.5rem)] font-light leading-[0.95]" style={{ animationDelay: ".15s" }}>{org.name}</h1>
               <p className="rise mt-5 max-w-xl text-lg text-white/75" style={{ animationDelay: ".3s" }}>{org.tagline}</p>
@@ -59,7 +58,7 @@ export default function OrgHome() {
 
       {/* FUNDS */}
       <section className="mx-auto max-w-7xl px-5 py-20 md:px-8">
-        {org?.isDemoData && <div className="mb-10"><SampleNotice text={org.demoDisclaimer} /></div>}
+        {org?.isDemoData && <div className="mb-10"><PlanningNotice text={org.demoDisclaimer} /></div>}
         <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr]">
           <Reveal>
             <Eyebrow>Operating fund</Eyebrow>

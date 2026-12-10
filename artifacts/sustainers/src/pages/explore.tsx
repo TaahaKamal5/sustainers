@@ -9,19 +9,32 @@ import {
   type Hotspot,
 } from "@workspace/api-client-react";
 import MosqueScene, { defaultGoal, roomGoal, type CameraGoal, type ViewMode } from "@/components/three/mosque-scene";
+import { iaaInteriorLayout, iaaRoomKey } from "@/components/three/iaa-interior-layout";
+import { entranceView, tourView } from "@/components/three/mosque-footprint";
+import { roomFitout } from "@/components/three/room-fitout";
 import { MissionPath } from "@/components/mission-path";
-import { AnnualSustainingFact, SampleBadge, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
+import { AnnualSustainingFact, PlanningBadge, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { hasWebGL, money, prefersReducedMotion, usePageMeta } from "@/lib/format";
+
+const roomGroupLabels = { classroom: "Classroom", office: "Office" };
+const roomGroupRepresentatives = { classroom: "upper-classrooms", office: "north-office-l1" };
+
+function sidebarRoomGroup(key: string) {
+  const kind = roomFitout(key)?.kind;
+  return kind === "classroom" || kind === "office" ? kind : undefined;
+}
 
 export default function ExplorePage() {
   const { orgSlug = "" } = useParams<{ orgSlug: string }>();
   const search = useSearch();
-  const deepRoom = new URLSearchParams(search).get("room");
+  const requestedRoom = new URLSearchParams(search).get("room");
   const { data: org } = useGetOrganization(orgSlug);
   const sceneQ = useGetScene(orgSlug, { query: { enabled: !!orgSlug, queryKey: getGetSceneQueryKey(orgSlug) } });
   const { data: missions = [] } = useListMissions(orgSlug, undefined, { query: { enabled: !!orgSlug, queryKey: getListMissionsQueryKey(orgSlug) } });
-  const scene = sceneQ.data;
+  const scene = useMemo(() => sceneQ.data && iaaInteriorLayout(sceneQ.data), [sceneQ.data]);
+  const deepRoom = requestedRoom && (scene?.organizationSlug === "iaa" && !scene.rooms.some(({ key }) => key === requestedRoom)
+    ? iaaRoomKey(requestedRoom) : requestedRoom);
   usePageMeta(`Walk ${org?.shortName ?? "the masjid"}`, "An interactive 3D walk through the masjid showing which room, utility and upkeep each gift keeps running.");
 
   const webgl = useMemo(() => hasWebGL(), []);
@@ -45,6 +58,24 @@ export default function ExplorePage() {
   const missionBySlug = useMemo(() => Object.fromEntries(missions.map((m) => [m.slug, m])), [missions]);
   const room = scene?.rooms.find((r) => r.key === selected) ?? null;
   const roomMission = room?.missionSlug ? missionBySlug[room.missionSlug] : undefined;
+  const sidebarRooms = useMemo(() => {
+    const visible = (scene?.rooms ?? []).filter((r) =>
+      mode !== "interior" || level == null || floors.find((f) => f.key === r.floorKey)?.level === level,
+    );
+    const representatives = new Map<NonNullable<ReturnType<typeof sidebarRoomGroup>>, string>();
+    for (const r of visible) {
+      const group = sidebarRoomGroup(r.key);
+      if (group && (!representatives.has(group) || r.key === roomGroupRepresentatives[group])) {
+        representatives.set(group, r.key);
+      }
+    }
+    return visible.flatMap((r) => {
+      const group = sidebarRoomGroup(r.key);
+      if (group && representatives.get(group) !== r.key) return [];
+      return [{ room: r, group, label: group ? roomGroupLabels[group] : r.label }];
+    });
+  }, [scene, floors, level, mode]);
+  const selectedRoomGroup = selected ? sidebarRoomGroup(selected) : undefined;
 
   const focusRoom = useCallback(
     (key: string, instant = false) => {
@@ -56,17 +87,15 @@ export default function ExplorePage() {
       setLevel(lv);
       setSelected(key);
       setHotspot(null);
-      setGoal({ ...roomGoal(r), ...(instant ? { instant: true } : {}) });
+      setTourIdx(null);
+      setPlaying(false);
+      setGoal({ ...roomGoal(r, scene), ...(instant ? { instant: true } : {}) });
     },
     [scene, floors],
   );
 
   const focusWomensEntrance = useCallback((instant = false) => {
     if (!scene) return;
-    const width = scene.footprint?.width ?? 64;
-    const depth = scene.footprint?.depth ?? 64;
-    const entranceX = width * 0.16;
-    const entranceZ = -depth / 2;
     const entranceHotspot = scene.hotspots.find((h) => h.roomKey === "womens-entrance-l1") ?? null;
     setMode("exterior");
     setRoofOff(false);
@@ -77,8 +106,7 @@ export default function ExplorePage() {
     setHotspot(entranceHotspot);
     setGoal({
       key: `womens-entrance-${Date.now()}`,
-      position: [entranceX + 12, 26, entranceZ - 84],
-      target: [entranceX, 4, entranceZ - 8],
+      ...entranceView(scene, "north"),
       lift: 0,
       instant,
     });
@@ -124,27 +152,13 @@ export default function ExplorePage() {
     (i: number) => {
       const s = tour[i];
       if (!s || !scene) return;
-      const width = scene.footprint?.width ?? 64;
-      const depth = scene.footprint?.depth ?? 64;
-      const sistersEntry = s.roomKey === "womens-entrance-l1" && s.mode === "exterior";
-      const mensEntry = s.roomKey === "lobby" && s.mode === "exterior";
-      const position: [number, number, number] = sistersEntry
-        ? [width * 0.16 + 12, 26, -depth / 2 - 84]
-        : mensEntry
-          ? [0, 14, depth / 2 + 22]
-          : s.cameraPosition as [number, number, number];
-      const target: [number, number, number] = sistersEntry
-        ? [width * 0.16, 4, -depth / 2 - 8]
-        : mensEntry
-          ? [0, 3, depth / 2]
-          : s.cameraTarget as [number, number, number];
       setTourIdx(i);
       setMode(s.mode);
       setRoofOff(s.mode === "interior");
       setLevel(s.floorKey ? floors.find((f) => f.key === s.floorKey)?.level ?? null : null);
       setSelected(s.roomKey);
       setHotspot(null);
-      setGoal({ key: `tour-${s.id}-${Date.now()}`, position, target });
+      setGoal({ key: `tour-${s.id}-${Date.now()}`, ...tourView(scene, s) });
     },
     [tour, scene, floors],
   );
@@ -322,19 +336,17 @@ export default function ExplorePage() {
             </div>
             <div className="max-h-[38vh] overflow-y-auto rounded-2xl border border-white/10 bg-[hsl(218_50%_9%/.7)] p-2 backdrop-blur-xl">
               <div className="eyebrow px-2 py-1 text-white/45">Rooms</div>
-              {scene.rooms
-                .filter((r) => mode !== "interior" || level == null || (floors.find((f) => f.key === r.floorKey)?.level ?? 1) === level)
-                .map((r) => (
+              {sidebarRooms.map(({ room: r, group, label }) => (
                   <button
                     key={r.key}
                     onClick={() => focusRoom(r.key)}
                     onMouseEnter={() => setHovered(r.key)}
                     onMouseLeave={() => setHovered(null)}
                     data-testid={`button-room-${r.key}`}
-                    className={cn("flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition", selected === r.key ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5")}
+                    className={cn("flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition", selected === r.key || (group && group === selectedRoomGroup) ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5")}
                   >
                     <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
-                    <span className="truncate">{r.label}</span>
+                    <span className="truncate">{label}</span>
                     {r.isProvisional && <span className="ml-auto text-[0.55rem] uppercase tracking-widest text-amber-300/80">prov.</span>}
                   </button>
                 ))}
@@ -394,7 +406,7 @@ export default function ExplorePage() {
                       <div className="flex items-center gap-2">
                         <MissionIcon name={roomMission.icon} className="h-5 w-5 text-primary" />
                         <div className="font-display text-lg leading-tight">{roomMission.title}</div>
-                        {roomMission.isDemo && <SampleBadge className="ml-auto" />}
+                        {roomMission.isDemo && <PlanningBadge className="ml-auto" />}
                       </div>
                       <p className="text-sm text-muted-foreground">{roomMission.summary}</p>
                       <AnnualSustainingFact goalCents={roomMission.goalCents} kind={roomMission.kind} compact />

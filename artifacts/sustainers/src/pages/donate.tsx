@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Page } from "@/components/site-shell";
-import { AnnualSustainingFact, SampleNotice, ErrorState, MissionIcon, ProgressBar, Sk } from "@/components/bits";
+import { AnnualSustainingFact, PlanningNotice, ErrorState, MissionIcon, ProgressBar, Sk } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { money, usePageMeta } from "@/lib/format";
 
@@ -128,7 +128,7 @@ export default function DonatePage() {
               ))}
             </ol>
 
-            {org?.isDemoData && <div className="mb-8"><SampleNotice text={org.demoDisclaimer} /></div>}
+            {org?.isDemoData && <div className="mb-8"><PlanningNotice text={org.demoDisclaimer} /></div>}
 
             <AnimatePresence mode="wait">
               <motion.div key={step} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>

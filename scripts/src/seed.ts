@@ -46,7 +46,7 @@ interface MissionSeed {
 const MISSIONS: MissionSeed[] = [
   {
     slug: "water-for-wudu",
-    title: "Water for Wudu",
+    title: "Water (Wudu)",
     campaign: "operating",
     icon: "Droplets",
     goal: 50_000,
@@ -62,14 +62,14 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "lighting-electricity",
-    title: "Lighting and Electricity",
+    title: "Electricity",
     campaign: "operating",
     icon: "Lightbulb",
     goal: 75_000,
     raised: 45_000,
-    summary: "Keep the prayer hall, classrooms, and parking lot lit for every gathering.",
+    summary: "Power the prayer halls, gym, and daily programs.",
     description:
-      "From Fajr in the dark of winter to late nights in Ramadan, the masjid is rarely unlit. This fund pays the electric bill and maintains interior fixtures, emergency lighting, and exterior parking lot lights.",
+      "This estimated annual budget covers electricity for lighting, fans, and equipment used throughout the masjid, including the gym.",
     impact: [
       "$50 keeps the prayer hall lit for a Jumu'ah",
       "$250 replaces aging fixtures with efficient LEDs",
@@ -78,30 +78,46 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "heating-cooling",
-    title: "Heating and Cooling",
+    title: "Heating (Main Hall)",
     campaign: "operating",
     icon: "Thermometer",
-    goal: 65_000,
-    raised: 25_000,
-    summary: "Comfortable air through Texas summers and winter nights.",
+    goal: 32_500,
+    raised: 12_500,
+    summary: "Keep the main prayer hall warm through winter prayers.",
     description:
-      "The rooftop units condition the prayer hall, gym, and classrooms. This fund covers energy, filters, seasonal service, and repairs so the community can pray and learn in comfort.",
+      "This estimated annual budget covers heating energy, seasonal service, and repairs for the main prayer hall.",
     impact: [
-      "$100 pays for a round of air filter replacements",
-      "$250 funds seasonal servicing of one rooftop unit",
-      "$500 helps cover a summer month of cooling",
+      "$100/month covers 3.69% of this annual estimate",
+      "$250 helps maintain the hall's heating system",
+      "$500 supports seasonal service and repairs",
+    ],
+  },
+  {
+    slug: "cooling-main-hall",
+    title: "Cooling (Main Hall)",
+    campaign: "operating",
+    icon: "Snowflake",
+    goal: 32_500,
+    raised: 12_500,
+    summary: "Keep the main prayer hall comfortable through Texas summers.",
+    description:
+      "This estimated annual budget covers cooling energy, filters, seasonal service, and repairs for the main prayer hall.",
+    impact: [
+      "$100/month covers 3.69% of this annual estimate",
+      "$250 helps maintain the hall's cooling system",
+      "$500 supports seasonal service and repairs",
     ],
   },
   {
     slug: "cleaning-facility-care",
-    title: "Cleaning and Facility Care",
+    title: "Cleaning (Lobby)",
     campaign: "operating",
     icon: "Sparkles",
     goal: 40_000,
     raised: 18_000,
     summary: "A clean, welcoming house of Allah for every visitor.",
     description:
-      "Cleaning supplies, janitorial service, restroom upkeep, and small repairs that keep the masjid welcoming for daily prayers, weekend school, and community events.",
+      "This estimated annual budget supports lobby cleaning, supplies, and upkeep so the masjid stays welcoming for daily prayers and community events.",
     impact: [
       "$25 buys a week of cleaning supplies",
       "$100 funds a deep clean after a large event",
@@ -109,67 +125,83 @@ const MISSIONS: MissionSeed[] = [
     ],
   },
   {
-    slug: "carpet-maintenance",
-    title: "Carpet Maintenance",
+    slug: "security-lobby",
+    title: "Security (Lobby)",
     campaign: "operating",
-    icon: "Layers",
+    icon: "ShieldCheck",
     goal: 30_000,
-    raised: 12_000,
-    summary: "Fresh, clean prayer carpet for every sajdah.",
+    raised: 10_000,
+    summary: "Support the lobby security systems and visitor safety.",
     description:
-      "The prayer hall carpet carries thousands of prostrations each week. This fund covers regular shampooing, spot repair, and saving toward eventual replacement.",
+      "This estimated annual budget supports lobby security systems and the measures that help keep worshippers and visitors safe.",
     impact: [
-      "$50 helps shampoo one row of the prayer hall",
-      "$250 funds spot repairs and stain treatment",
-      "$500 goes toward a full professional deep clean",
-    ],
-  },
-  {
-    slug: "islamic-education",
-    title: "Islamic Education and Classrooms",
-    campaign: "operating",
-    icon: "BookOpen",
-    goal: 80_000,
-    raised: 35_000,
-    summary: "Classrooms where children and adults learn Qur'an and deen.",
-    description:
-      "Weekend school, Qur'an classes, and adult halaqas all need furnished, safe, well-supplied classrooms. This fund covers classroom upkeep, furniture, materials, and teaching supplies.",
-    impact: [
-      "$25 supplies a student's workbooks for a term",
-      "$100 buys a set of Qur'an copies for a classroom",
-      "$500 furnishes a classroom with new desks",
+      "$100/month covers 4% of this annual estimate",
+      "$250 supports security system upkeep",
+      "$500 helps maintain safe entry systems",
     ],
   },
   {
     slug: "parking-exterior",
-    title: "Parking and Exterior Maintenance",
+    title: "Landscaping (Front)",
     campaign: "operating",
-    icon: "Car",
+    icon: "Trees",
     goal: 40_000,
     raised: 15_000,
-    summary: "Safe parking, walkways, and grounds for every arrival.",
+    summary: "Maintain the landscaping and grounds at the masjid's front entrance.",
     description:
-      "Lot striping and repairs, landscaping, irrigation, exterior lighting, and walkway safety, so the first steps toward the masjid are safe and dignified.",
+      "This estimated annual budget supports front landscaping, irrigation, and care for the grounds that welcome visitors to the masjid.",
     impact: [
       "$50 funds a month of landscaping care",
-      "$250 restripes a section of the lot",
-      "$500 repairs cracked walkways near the entrance",
+      "$250 supports seasonal planting and upkeep",
+      "$500 helps maintain the grounds near the entrance",
+    ],
+  },
+  {
+    slug: "technology-office",
+    title: "Technology (Office)",
+    campaign: "operating",
+    icon: "Monitor",
+    goal: 30_000,
+    raised: 10_000,
+    summary: "Keep the office connected and the masjid's technology working.",
+    description:
+      "This estimated annual budget supports office internet, communications, software, and the technology used to coordinate masjid services.",
+    impact: [
+      "$100/month covers 4% of this annual estimate",
+      "$250 supports office connectivity",
+      "$500 helps maintain the masjid's technology",
+    ],
+  },
+  {
+    slug: "personal-office",
+    title: "Personal (Office)",
+    campaign: "operating",
+    icon: "Users",
+    goal: 30_000,
+    raised: 10_000,
+    summary: "Support the people who keep daily masjid services running.",
+    description:
+      "This estimated annual budget supports office personnel and the administrative work that helps the masjid serve its community.",
+    impact: [
+      "$100/month covers 4% of this annual estimate",
+      "$250 supports day-to-day office service",
+      "$500 helps keep essential administration moving",
     ],
   },
   {
     slug: "general-operations",
-    title: "General Operations",
+    title: "General Fund (Door of the Masjid)",
     campaign: "operating",
     icon: "Building2",
-    goal: 120_000,
-    raised: 40_000,
-    summary: "Insurance, security, and the everyday costs of keeping the doors open.",
+    goal: 30_000,
+    raised: 10_000,
+    summary: "A flexible gift toward the everyday needs of the masjid.",
     description:
-      "Insurance, security systems, internet, administrative costs, and the many unseen expenses that keep the masjid open and serving the community every day of the year.",
+      "This estimated annual budget supports the general needs of the masjid. Gifts through the main entrance help sustain the shared spaces and services used by the whole community.",
     impact: [
-      "$50 covers a day of building security",
-      "$250 helps pay a month of internet and phones",
-      "$500 goes toward annual property insurance",
+      "$100/month covers 4% of this annual estimate",
+      "$250 supports a shared masjid need",
+      "$500 helps keep everyday services available",
     ],
   },
   {
@@ -188,6 +220,20 @@ const MISSIONS: MissionSeed[] = [
       "Larger gifts can sponsor a play structure",
     ],
   },
+];
+
+const LEGACY_MISSION_TITLES: Record<string, string> = {
+  "water-for-wudu": "Water for Wudu",
+  "lighting-electricity": "Lighting and Electricity",
+  "heating-cooling": "Heating and Cooling",
+  "cleaning-facility-care": "Cleaning and Facility Care",
+  "parking-exterior": "Parking and Exterior Maintenance",
+  "general-operations": "General Operations",
+};
+
+const RETIRED_MISSIONS = [
+  { slug: "carpet-maintenance", title: "Carpet Maintenance" },
+  { slug: "islamic-education", title: "Islamic Education and Classrooms" },
 ];
 
 interface RoomSeed {
@@ -229,7 +275,7 @@ const ROOMS: RoomSeed[] = [
       "The heart of the masjid, with the mihrab on the qibla wall. Rows of worshippers stand shoulder to shoulder here for daily prayers and Jumu'ah.",
     ...planRect(336, 95, 650, 296, "L1"),
     color: "#c9b48a",
-    mission: "carpet-maintenance",
+    mission: "heating-cooling",
     provisional: false,
   },
   {
@@ -249,7 +295,7 @@ const ROOMS: RoomSeed[] = [
     description: "The central foyer connecting the main prayer hall, gym, and both lobby areas.",
     ...planRect(336, 296, 650, 403, "L1"),
     color: "#e2d6bc",
-    mission: "general-operations",
+    mission: "cleaning-facility-care",
     provisional: false,
   },
   {
@@ -257,10 +303,10 @@ const ROOMS: RoomSeed[] = [
     floor: "L1",
     label: "Gym and Basketball Court",
     description:
-      "A double-height gym used by youth programs, sports nights, and large community events. Heating and cooling here is one of the masjid's largest energy costs.",
+      "A double-height gym used by youth programs, sports nights, and large community events. Electricity powers its lighting and equipment.",
     ...planRect(336, 403, 650, 953, "L1"),
     color: "#b9a37a",
-    mission: "heating-cooling",
+    mission: "lighting-electricity",
     provisional: false,
   },
   {
@@ -290,7 +336,7 @@ const ROOMS: RoomSeed[] = [
     description: "Men's lobby shown beside the main entrance on the ground-floor plan.",
     ...planRect(650, 256, 846, 469, "L1"),
     color: "#e6d7b5",
-    mission: "general-operations",
+    mission: "security-lobby",
     provisional: false,
   },
   {
@@ -311,7 +357,7 @@ const ROOMS: RoomSeed[] = [
     description: "The upper-floor plan shows the gym open to the level below.",
     ...planRect(340, 394, 651, 944, "L2"),
     color: "#b9a37a",
-    mission: "heating-cooling",
+    mission: "lighting-electricity",
     provisional: false,
     openToBelow: true,
   },
@@ -332,7 +378,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classrooms shown on the upper-floor plan.",
     ...planRect(791, 443, 944, 594, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: false,
   },
   {
@@ -382,7 +428,7 @@ const ROOMS: RoomSeed[] = [
     description: "Office shown at the northeast end of the ground-floor plan.",
     ...planRect(830, 95, 943, 256, "L1"),
     color: "#d8c7a4",
-    mission: "general-operations",
+    mission: "technology-office",
     provisional: false,
   },
   {
@@ -392,7 +438,7 @@ const ROOMS: RoomSeed[] = [
     description: "Women's lobby shown on the west side of the ground-floor plan.",
     ...planRect(155, 297, 337, 469, "L1"),
     color: "#e6d7b5",
-    mission: "general-operations",
+    mission: "security-lobby",
     provisional: false,
   },
   {
@@ -422,7 +468,7 @@ const ROOMS: RoomSeed[] = [
     description: "Office shown beside the bath / wudu facilities.",
     ...planRect(841, 468, 943, 576, "L1"),
     color: "#d8c7a4",
-    mission: "general-operations",
+    mission: "personal-office",
     provisional: false,
   },
   {
@@ -502,7 +548,7 @@ const ROOMS: RoomSeed[] = [
     description: "Lobby shown on the upper-floor plan.",
     ...planRect(651, 333, 944, 443, "L2"),
     color: "#e6d7b5",
-    mission: "general-operations",
+    mission: "cleaning-facility-care",
     provisional: false,
   },
   {
@@ -512,7 +558,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classroom shown on the upper-floor plan.",
     ...planRect(651, 443, 731, 549, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: false,
   },
   {
@@ -522,7 +568,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classroom shown on the upper-floor plan.",
     ...planRect(651, 549, 731, 655, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: false,
   },
   {
@@ -532,7 +578,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classroom shown on the upper-floor plan.",
     ...planRect(651, 655, 731, 759, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: false,
   },
   {
@@ -542,7 +588,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classroom shown on the upper-floor plan.",
     ...planRect(651, 759, 731, 865, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: false,
   },
   {
@@ -552,7 +598,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classroom shown in the east classroom wing.",
     ...planRect(791, 594, 944, 735, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: true,
   },
   {
@@ -562,7 +608,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classroom area narrows along the angled boundary; this rectangular volume is approximate.",
     ...planRect(791, 735, 944, 800, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: true,
   },
   {
@@ -572,7 +618,7 @@ const ROOMS: RoomSeed[] = [
     description: "Classroom area at the bottom of the angled east wing; this rectangular volume is approximate.",
     ...planRect(791, 800, 884, 865, "L2"),
     color: "#d8c7a4",
-    mission: "islamic-education",
+    mission: null,
     provisional: true,
   },
 ];
@@ -589,7 +635,7 @@ const HOTSPOTS: {
     description: "The niche on the qibla wall marking the direction of prayer.",
     position: [-1, 3, -29],
     roomKey: "prayer-hall",
-    mission: "carpet-maintenance",
+    mission: "heating-cooling",
   },
   {
     label: "Prayer hall lighting",
@@ -606,15 +652,22 @@ const HOTSPOTS: {
     mission: "water-for-wudu",
   },
   {
-    label: "Rooftop units",
-    description: "Mechanical equipment that heats and cools the hall, gym, and classrooms.",
+    label: "Main hall heating",
+    description: "Heating systems that keep the main prayer hall comfortable through winter prayers.",
     position: [12, 10.8, -8],
     roomKey: null,
     mission: "heating-cooling",
   },
   {
-    label: "Parking lot",
-    description: "Lot lighting, striping, and walkways that welcome every arrival.",
+    label: "Main hall cooling",
+    description: "Cooling systems that keep the main prayer hall comfortable through Texas summers.",
+    position: [14, 10.8, -8],
+    roomKey: null,
+    mission: "cooling-main-hall",
+  },
+  {
+    label: "Front landscaping",
+    description: "Landscaping, irrigation, and grounds care at the masjid's front entrance.",
     position: [0, 0.5, 38],
     roomKey: null,
     mission: "parking-exterior",
@@ -652,7 +705,7 @@ const HOTSPOTS: {
     description: "Where weekend school and Qur'an classes meet.",
     position: [22, 8, 4],
     roomKey: "upper-classrooms",
-    mission: "islamic-education",
+    mission: null,
   },
 ];
 
@@ -709,13 +762,13 @@ const TOUR: {
   },
   {
     title: "The main prayer hall",
-    narration: "Rows face the mihrab on the qibla wall. Carpet care keeps every sajdah clean.",
+    narration: "Rows face the mihrab on the qibla wall. Heating keeps the main hall comfortable through winter prayers.",
     cameraPosition: [10, 22, -2],
     cameraTarget: [-1, 2.5, -24],
     mode: "interior",
     floorKey: "L1",
     roomKey: "prayer-hall",
-    missionSlug: "carpet-maintenance",
+    missionSlug: "heating-cooling",
   },
   {
     title: "Light from above",
@@ -739,23 +792,23 @@ const TOUR: {
   },
   {
     title: "The gym",
-    narration: "Youth programs and community events fill the gym. Heating and cooling it is one of the largest monthly costs.",
+    narration: "Youth programs and community events fill the gym. Electricity keeps its lights and equipment running.",
     cameraPosition: [15, 22, 32],
     cameraTarget: [-1, 2.5, 12],
     mode: "interior",
     floorKey: "L1",
     roomKey: "gym",
-    missionSlug: "heating-cooling",
+    missionSlug: "lighting-electricity",
   },
   {
     title: "Classrooms",
-    narration: "Children and adults learn Qur'an and deen in the classrooms shown on the upper-floor plan.",
+    narration: "The upper-floor plan includes classroom space for community programs.",
     cameraPosition: [32, 18, 18],
     cameraTarget: [22, 7.25, 4],
     mode: "interior",
     floorKey: "L2",
     roomKey: "upper-classrooms",
-    missionSlug: "islamic-education",
+    missionSlug: null,
   },
   {
     title: "A place for the children",
@@ -877,9 +930,12 @@ async function main() {
   // ---------- Missions ----------
   const missionIds: Record<string, number> = {};
   for (const [i, m] of MISSIONS.entries()) {
-    await db
-      .insert(missionsTable)
-      .values({
+    const [existing] = await db
+      .select()
+      .from(missionsTable)
+      .where(and(eq(missionsTable.organizationId, orgId), eq(missionsTable.slug, m.slug)));
+    if (!existing) {
+      await db.insert(missionsTable).values({
         organizationId: orgId,
         campaignId: campaignIds[m.campaign],
         slug: m.slug,
@@ -892,13 +948,130 @@ async function main() {
         isActive: true,
         isDemo: true,
         impactStatements: m.impact,
-      })
-      .onConflictDoNothing();
+      }).onConflictDoNothing();
+    } else if (existing.isDemo && existing.title === LEGACY_MISSION_TITLES[m.slug]) {
+      // Migrate only untouched seed records. Admin-edited missions keep their
+      // current copy and budgets on subsequent seed runs.
+      await db.update(missionsTable).set({
+        title: m.title,
+        summary: m.summary,
+        description: m.description,
+        icon: m.icon,
+        goalCents: usd(m.goal),
+        sortOrder: (i + 1) * 10,
+        impactStatements: m.impact,
+      }).where(eq(missionsTable.id, existing.id));
+    }
     const [row] = await db
       .select()
       .from(missionsTable)
       .where(and(eq(missionsTable.organizationId, orgId), eq(missionsTable.slug, m.slug)));
     missionIds[m.slug] = row!.id;
+  }
+
+  for (const retired of RETIRED_MISSIONS) {
+    await db.update(missionsTable).set({ isActive: false }).where(and(
+      eq(missionsTable.organizationId, orgId),
+      eq(missionsTable.slug, retired.slug),
+      eq(missionsTable.title, retired.title),
+      eq(missionsTable.isDemo, true),
+    ));
+  }
+
+  const allMissionRows = await db
+    .select({ id: missionsTable.id, slug: missionsTable.slug })
+    .from(missionsTable)
+    .where(eq(missionsTable.organizationId, orgId));
+  const allMissionIds = Object.fromEntries(allMissionRows.map((row) => [row.slug, row.id]));
+  const roomMissionRemaps: { key: string; from: string; to: string | null }[] = [
+    { key: "prayer-hall", from: "carpet-maintenance", to: "heating-cooling" },
+    { key: "side-room-l1", from: "general-operations", to: "general-operations" },
+    { key: "corridor-l1", from: "general-operations", to: "cleaning-facility-care" },
+    { key: "gym", from: "heating-cooling", to: "lighting-electricity" },
+    { key: "lobby", from: "general-operations", to: "security-lobby" },
+    { key: "upper-classrooms", from: "islamic-education", to: null },
+    { key: "annex-east-l1", from: "general-operations", to: "general-operations" },
+    { key: "north-office-l1", from: "general-operations", to: "technology-office" },
+    { key: "womens-lobby-l1", from: "general-operations", to: "security-lobby" },
+    { key: "south-office-l1", from: "general-operations", to: "personal-office" },
+    { key: "lobby-l2", from: "general-operations", to: "cleaning-facility-care" },
+    { key: "gym-gallery", from: "heating-cooling", to: "lighting-electricity" },
+    { key: "classroom-west-1-l2", from: "islamic-education", to: null },
+    { key: "classroom-west-2-l2", from: "islamic-education", to: null },
+    { key: "classroom-west-3-l2", from: "islamic-education", to: null },
+    { key: "classroom-west-4-l2", from: "islamic-education", to: null },
+    { key: "classroom-east-2-l2", from: "islamic-education", to: null },
+    { key: "classroom-east-3-l2", from: "islamic-education", to: null },
+    { key: "classroom-east-4-l2", from: "islamic-education", to: null },
+  ];
+  for (const remap of roomMissionRemaps) {
+    const fromId = allMissionIds[remap.from];
+    if (!fromId) continue;
+    const toId = remap.to ? allMissionIds[remap.to] : null;
+    if (remap.to && !toId) continue;
+    await db.update(roomsTable).set({ missionId: toId ?? null }).where(and(
+      eq(roomsTable.organizationId, orgId),
+      eq(roomsTable.key, remap.key),
+      eq(roomsTable.missionId, fromId),
+    ));
+  }
+  for (const [from, to] of [["carpet-maintenance", "heating-cooling"], ["islamic-education", null]] as const) {
+    await db.update(hotspotsTable).set({ missionId: to ? allMissionIds[to] ?? null : null }).where(and(
+      eq(hotspotsTable.organizationId, orgId),
+      eq(hotspotsTable.missionId, allMissionIds[from] ?? -1),
+    ));
+    await db.update(tourStopsTable).set({ missionSlug: to }).where(and(
+      eq(tourStopsTable.organizationId, orgId),
+      eq(tourStopsTable.missionSlug, from),
+    ));
+  }
+  for (const retired of RETIRED_MISSIONS) {
+    const retiredId = allMissionIds[retired.slug];
+    if (retiredId) {
+      await db.delete(donationsTable).where(and(
+        eq(donationsTable.organizationId, orgId),
+        eq(donationsTable.missionId, retiredId),
+        eq(donationsTable.isSeed, true),
+      ));
+    }
+  }
+  const [oldRooftopHotspot] = await db.select().from(hotspotsTable).where(and(
+    eq(hotspotsTable.organizationId, orgId),
+    eq(hotspotsTable.label, "Rooftop units"),
+  ));
+  if (oldRooftopHotspot) {
+    await db.update(hotspotsTable).set({
+      label: "Main hall cooling",
+      description: "Cooling systems that keep the main prayer hall comfortable through Texas summers.",
+      missionId: missionIds["cooling-main-hall"]!,
+    }).where(eq(hotspotsTable.id, oldRooftopHotspot.id));
+  }
+  await db.update(hotspotsTable).set({
+    label: "Front landscaping",
+    description: "Landscaping, irrigation, and grounds care at the masjid's front entrance.",
+  }).where(and(
+    eq(hotspotsTable.organizationId, orgId),
+    eq(hotspotsTable.label, "Parking lot"),
+  ));
+  await db.update(tourStopsTable).set({ missionSlug: "lighting-electricity" }).where(and(
+    eq(tourStopsTable.organizationId, orgId),
+    eq(tourStopsTable.roomKey, "gym"),
+    eq(tourStopsTable.missionSlug, "heating-cooling"),
+  ));
+  const [heatingHotspot] = await db.select().from(hotspotsTable).where(and(
+    eq(hotspotsTable.organizationId, orgId),
+    eq(hotspotsTable.label, "Main hall heating"),
+  ));
+  if (!heatingHotspot) {
+    await db.insert(hotspotsTable).values({
+      organizationId: orgId,
+      label: "Main hall heating",
+      description: "Heating systems that keep the main prayer hall comfortable through winter prayers.",
+      position: [12, 10.8, -8],
+      roomKey: null,
+      missionId: missionIds["heating-cooling"]!,
+      sortOrder: 40,
+    });
   }
 
   // ---------- Scene ----------
@@ -1047,13 +1220,22 @@ async function main() {
   let seededMissions = 0;
   for (const m of MISSIONS) {
     const missionId = missionIds[m.slug]!;
-    const [{ n }] = (await db
-      .select({ n: sql<number>`count(*)::int` })
+    const [{ n, raised }] = (await db
+      .select({
+        n: sql<number>`count(*)::int`,
+        raised: sql<number>`coalesce(sum(${donationsTable.amountCents}) filter (where ${donationsTable.status} = 'confirmed'), 0)::int`,
+      })
       .from(donationsTable)
       .where(and(eq(donationsTable.missionId, missionId), eq(donationsTable.isSeed, true)))) as [
-      { n: number },
+      { n: number; raised: number },
     ];
-    if (Number(n) > 0) continue;
+    if (Number(n) > 0 && Number(raised) !== usd(m.raised)) {
+      await db.delete(donationsTable).where(and(
+        eq(donationsTable.missionId, missionId),
+        eq(donationsTable.isSeed, true),
+      ));
+    }
+    if (Number(n) > 0 && Number(raised) === usd(m.raised)) continue;
 
     const gifts = splitIntoGifts(usd(m.raised), rand);
     const rows = gifts.map((amountCents) => {

@@ -6,6 +6,8 @@ import { CountUp, MissionIcon } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { BASE, money, pct, timeAgo } from "@/lib/format";
 import type { CameraGoal } from "@/components/three/mosque-scene";
+import { tourView } from "@/components/three/mosque-footprint";
+import { iaaInteriorLayout } from "@/components/three/iaa-interior-layout";
 
 const MosqueScene = lazy(() => import("@/components/three/mosque-scene"));
 
@@ -18,12 +20,13 @@ export type LiveData = {
   scene?: Scene;
 };
 
-export function LiveStage({ state, org, impact, recent = [], missions = [], scene, preview }: LiveData & { preview?: boolean }) {
+export function LiveStage({ state, org, impact, recent = [], missions = [], scene: sourceScene, preview }: LiveData & { preview?: boolean }) {
+  const scene = useMemo(() => sourceScene && iaaInteriorLayout(sourceScene), [sourceScene]);
   const mission = missions.find((m) => m.slug === state.missionSlug) ?? missions[0];
   const donateUrl = `${window.location.origin}${BASE}/${state.organizationSlug}/donate`;
   const tour = useMemo(() => (scene ? [...scene.tour].sort((a, b) => a.order - b.order) : []), [scene]);
   const stop = state.tourStopIndex != null ? tour[state.tourStopIndex % Math.max(1, tour.length)] : undefined;
-  const goal: CameraGoal | null = stop ? { key: `live-${stop.id}`, position: stop.cameraPosition as [number, number, number], target: stop.cameraTarget as [number, number, number] } : null;
+  const goal: CameraGoal | null = scene && stop ? { key: `live-${stop.id}`, ...tourView(scene, stop) } : null;
   const levelOf = (k: string | null | undefined) => scene?.floors.find((f) => f.key === k)?.level ?? null;
 
 
@@ -141,7 +144,7 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
         <span className={cn("eyebrow text-white/70", preview && "!text-[7px]")}>Live</span>
       </div>
       {org?.isDemoData && (
-        <div className={cn("absolute left-[3cqw] top-[4cqh] eyebrow text-amber-100/60", preview && "left-2 top-2 !text-[7px]")}>Sample figures · not verified {org.shortName} finances</div>
+        <div className={cn("absolute left-[3cqw] top-[4cqh] eyebrow text-amber-100/60", preview && "left-2 top-2 !text-[7px]")}>Planning figures · not verified {org.shortName} finances</div>
       )}
       <AnimatePresence>
         {state.showDonorFeed && recent.length > 0 && (
