@@ -1126,8 +1126,9 @@ export function roomGoal(room: Room, scene?: Scene): CameraGoal {
   if (room.key === "wudu") {
     return {
       key: `room-${room.key}-${Date.now()}`,
-      position: [x + w * 0.22, y + 1.8, z + d * 0.3],
-      target: [x, y - h * 0.22, z],
+      position: [x + w * 0.15, y + 1.35, z + d * 0.2],
+      target: [x, y - h * 0.06, z],
+      fov: 46,
       lift: 0,
     };
   }

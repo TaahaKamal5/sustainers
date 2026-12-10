@@ -62,7 +62,10 @@ export default function ExplorePage() {
   const tour = useMemo(() => scene ? buildCampaignTour(scene, missions) : [], [scene, missions]);
   const missionBySlug = useMemo(() => Object.fromEntries(missions.map((m) => [m.slug, m])), [missions]);
   const room = scene?.rooms.find((r) => r.key === selected) ?? null;
-  const roomMission = room?.missionSlug ? missionBySlug[room.missionSlug] : undefined;
+  const roomMissionSlugs = room?.key === "hall-gallery"
+    ? ["heating-cooling", "cooling-main-hall"]
+    : room?.missionSlug ? [room.missionSlug] : [];
+  const roomMissions = roomMissionSlugs.map((slug) => missionBySlug[slug]).filter(Boolean);
   const sidebarRooms = useMemo(() => {
     const visible = (scene?.rooms ?? []).filter((r) =>
       mode !== "interior" || level == null || floors.find((f) => f.key === r.floorKey)?.level === level,
@@ -397,27 +400,31 @@ export default function ExplorePage() {
                 <div className="flex-1 space-y-5 overflow-y-auto p-6">
                   <p className="text-sm leading-relaxed text-foreground/80">{room.description}</p>
                   {room.openToBelow && <p className="text-xs text-muted-foreground">This is a double-height space, open to the floor below.</p>}
-                  {roomMission ? (
-                    <div className="space-y-3 rounded-2xl border bg-card p-4">
-                      <div className="flex items-center gap-2">
-                        <MissionIcon name={roomMission.icon} className="h-5 w-5 text-primary" />
-                        <div className="font-display text-lg leading-tight">{roomMission.title}</div>
-                      </div>
-                      <p className="text-sm text-muted-foreground">{roomMission.summary}</p>
-                      <AnnualSustainingFact goalCents={roomMission.goalCents} kind={roomMission.kind} compact />
-                      <ProgressBar raised={roomMission.raisedCents} goal={roomMission.goalCents} tall tone={roomMission.kind === "capital" ? "accent" : "primary"} />
-                      <div className="flex justify-between text-sm">
-                        <span className="font-semibold">{money(roomMission.raisedCents)} raised</span>
-                        <span className="text-muted-foreground">{roomMission.kind === "operating" ? "annual cost" : "goal"} {money(roomMission.goalCents)}</span>
-                      </div>
-                      <div className="flex gap-2 pt-1">
-                        <Link href={`/${orgSlug}/donate?mission=${roomMission.slug}`} data-testid="link-room-give" className="flex-1 rounded-full bg-primary py-2.5 text-center text-sm font-semibold text-primary-foreground">
-                          Sustain this room
-                        </Link>
-                        <Link href={`/${orgSlug}/missions/${roomMission.slug}`} className="rounded-full border px-4 py-2.5 text-sm" data-testid="link-room-mission">
-                          Details
-                        </Link>
-                      </div>
+                  {roomMissions.length > 0 ? (
+                    <div className="space-y-3">
+                      {roomMissions.map((roomMission, index) => (
+                        <div key={roomMission.slug} className="space-y-3 rounded-2xl border bg-card p-4">
+                          <div className="flex items-center gap-2">
+                            <MissionIcon name={roomMission.icon} className="h-5 w-5 text-primary" />
+                            <div className="font-display text-lg leading-tight">{roomMission.title}</div>
+                          </div>
+                          <p className="text-sm text-muted-foreground">{roomMission.summary}</p>
+                          <AnnualSustainingFact goalCents={roomMission.goalCents} kind={roomMission.kind} compact />
+                          <ProgressBar raised={roomMission.raisedCents} goal={roomMission.goalCents} tall tone={roomMission.kind === "capital" ? "accent" : "primary"} />
+                          <div className="flex justify-between text-sm">
+                            <span className="font-semibold">{money(roomMission.raisedCents)} raised</span>
+                            <span className="text-muted-foreground">{roomMission.kind === "operating" ? "annual cost" : "goal"} {money(roomMission.goalCents)}</span>
+                          </div>
+                          <div className="flex gap-2 pt-1">
+                            <Link href={`/${orgSlug}/donate?mission=${roomMission.slug}`} data-testid={index === 0 ? "link-room-give" : `link-room-give-${roomMission.slug}`} className="flex-1 rounded-full bg-primary py-2.5 text-center text-sm font-semibold text-primary-foreground">
+                              Sustain this room
+                            </Link>
+                            <Link href={`/${orgSlug}/missions/${roomMission.slug}`} className="rounded-full border px-4 py-2.5 text-sm" data-testid={index === 0 ? "link-room-mission" : `link-room-mission-${roomMission.slug}`}>
+                              Details
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
@@ -470,9 +477,16 @@ export default function ExplorePage() {
                       </button>
                     ))}
                   </div>
-                  {tour[tourIdx].missionSlug && (
-                    <Link href={`/${orgSlug}/donate?mission=${tour[tourIdx].missionSlug}`} className="ml-2 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground">Give</Link>
-                  )}
+                  <div className="ml-2 flex gap-1">
+                    {tour[tourIdx].missionSlugs.map((slug) => {
+                      const mission = missionBySlug[slug];
+                      return mission ? (
+                        <Link key={slug} href={`/${orgSlug}/donate?mission=${slug}`} className="rounded-full bg-accent px-3 py-2 text-[10px] font-semibold text-accent-foreground md:text-xs">
+                          {tour[tourIdx].missionSlugs.length > 1 ? `Give: ${mission.title}` : "Give"}
+                        </Link>
+                      ) : null;
+                    })}
+                  </div>
                 </div>
               </motion.div>
             )}

@@ -1,15 +1,27 @@
 import type { Mission, Scene } from "@workspace/api-client-react";
 
+export type CampaignTourStop = Omit<Scene["tour"][number], "missionSlug"> & {
+  missionSlug: string;
+  missionSlugs: string[];
+};
+
 export function orderedOperatingMissions(missions: Mission[]) {
   const ordered = missions
     .filter((mission) => mission.isActive && mission.kind === "operating")
     .slice()
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
   const general = ordered.find((mission) => mission.slug === "general-operations");
+  const electricity = ordered.find((mission) => mission.slug === "lighting-electricity");
+  const heating = ordered.find((mission) => mission.slug === "heating-cooling");
+  const cooling = ordered.find((mission) => mission.slug === "cooling-main-hall");
   const landscaping = ordered.find((mission) => mission.slug === "parking-exterior");
+  const prioritized = new Set(["general-operations", "lighting-electricity", "heating-cooling", "cooling-main-hall", "parking-exterior"]);
   return [
     ...(general ? [general] : []),
-    ...ordered.filter((mission) => mission.slug !== "general-operations" && mission.slug !== "parking-exterior"),
+    ...(electricity ? [electricity] : []),
+    ...(heating ? [heating] : []),
+    ...(cooling ? [cooling] : []),
+    ...ordered.filter((mission) => !prioritized.has(mission.slug)),
     ...(landscaping ? [landscaping] : []),
   ];
 }
@@ -28,26 +40,26 @@ const TOUR_LOCATIONS: Record<string, {
   "water-for-wudu": {
     roomKey: "wudu",
     mode: "interior",
-    cameraPosition: [-4, 14, 30],
-    cameraTarget: [14, 2.5, 0],
+    cameraPosition: [15.2, 1.4, 1.6],
+    cameraTarget: [14, 0.25, 0],
   },
   "lighting-electricity": {
-    roomKey: "gym",
-    mode: "interior",
-    cameraPosition: [15, 22, 32],
-    cameraTarget: [-1, 2.5, 12],
-  },
-  "heating-cooling": {
     roomKey: "prayer-hall",
     mode: "interior",
-    cameraPosition: [10, 22, -2],
-    cameraTarget: [-1, 2.5, -24],
+    cameraPosition: [0, 14, 20],
+    cameraTarget: [0, 7, -18],
+  },
+  "heating-cooling": {
+    roomKey: "hall-gallery",
+    mode: "interior",
+    cameraPosition: [0, 15, 12],
+    cameraTarget: [0, 17, 0],
   },
   "cooling-main-hall": {
     roomKey: "hall-gallery",
     mode: "interior",
-    cameraPosition: [8, 30, -1],
-    cameraTarget: [-3, 7.25, -23],
+    cameraPosition: [0, 15, 12],
+    cameraTarget: [0, 17, 0],
   },
   "cleaning-facility-care": {
     roomKey: "lobby",
@@ -67,12 +79,6 @@ const TOUR_LOCATIONS: Record<string, {
     cameraPosition: [-28, 13, -18],
     cameraTarget: [-18, 2, -18],
   },
-  "personal-office": {
-    roomKey: "south-office-l1",
-    mode: "interior",
-    cameraPosition: [26, 13, 35],
-    cameraTarget: [17, 2, 35],
-  },
   "parking-exterior": {
     mode: "exterior",
     cameraPosition: [0, 18, 70],
@@ -80,8 +86,17 @@ const TOUR_LOCATIONS: Record<string, {
   },
 };
 
-export function buildCampaignTour(scene: Scene, missions: Mission[]): Scene["tour"] {
-  return orderedOperatingMissions(missions).map((mission, index) => {
+export function buildCampaignTour(scene: Scene, missions: Mission[]): CampaignTourStop[] {
+  const ordered = orderedOperatingMissions(missions);
+  const stops: CampaignTourStop[] = [];
+  const hasHeatingCampaign = ordered.some((candidate) => candidate.slug === "heating-cooling");
+  for (const mission of ordered) {
+    if (mission.slug === "cooling-main-hall" && hasHeatingCampaign) continue;
+    const climateMissions = mission.slug === "heating-cooling"
+      ? ["heating-cooling", "cooling-main-hall"]
+          .map((slug) => ordered.find((candidate) => candidate.slug === slug))
+          .filter((candidate) => candidate != null)
+      : [mission];
     const location = TOUR_LOCATIONS[mission.slug];
     const roomKey = location
       ? location.roomKey ?? null
@@ -89,17 +104,22 @@ export function buildCampaignTour(scene: Scene, missions: Mission[]): Scene["tou
     const room = roomKey ? scene.rooms.find((candidate) => candidate.key === roomKey) : undefined;
     const mode = location?.mode ?? (room ? "interior" : "exterior");
     const isLandscaping = mission.slug === "parking-exterior";
-    return {
+    const isClimateStop = climateMissions.length > 1;
+    stops.push({
       id: mission.id,
-      order: index + 1,
-      title: mission.title,
-      narration: mission.summary,
+      order: stops.length + 1,
+      title: isClimateStop ? "Prayer Hall Open to Below · Heating & Cooling" : mission.title,
+      narration: isClimateStop
+        ? "The upper prayer hall opens above the main hall. Heating and cooling are presented together here because both systems keep this shared space comfortable through the seasons."
+        : mission.summary,
       cameraPosition: location?.cameraPosition ?? (isLandscaping ? [0, 18, 70] : [0, 16, 78]),
       cameraTarget: location?.cameraTarget ?? (isLandscaping ? [0, 1, 38] : [0, 5, 0]),
       mode,
       floorKey: room?.floorKey ?? null,
       roomKey,
       missionSlug: mission.slug,
-    };
-  });
+      missionSlugs: climateMissions.map((candidate) => candidate.slug),
+    });
+  }
+  return stops;
 }

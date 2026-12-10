@@ -67,9 +67,9 @@ const MISSIONS: MissionSeed[] = [
     icon: "Lightbulb",
     goal: 75_000,
     raised: 45_000,
-    summary: "Power the prayer halls, gym, and daily programs.",
+    summary: "Power the main prayer hall and daily programs.",
     description:
-      "This estimated annual budget covers electricity for lighting, fans, and equipment used throughout the masjid, including the gym.",
+      "This estimated annual budget covers electricity for lighting, fans, and equipment used throughout the masjid.",
     impact: [
       "$50 keeps the prayer hall lit for a Jumu'ah",
       "$250 replaces aging fixtures with efficient LEDs",
@@ -173,22 +173,6 @@ const MISSIONS: MissionSeed[] = [
     ],
   },
   {
-    slug: "personal-office",
-    title: "Personal",
-    campaign: "operating",
-    icon: "Users",
-    goal: 30_000,
-    raised: 10_000,
-    summary: "Support the people who keep daily masjid services running.",
-    description:
-      "This estimated annual budget supports office personnel and the administrative work that helps the masjid serve its community.",
-    impact: [
-      "$100/month covers 4% of this annual estimate",
-      "$250 supports day-to-day office service",
-      "$500 helps keep essential administration moving",
-    ],
-  },
-  {
     slug: "general-operations",
     title: "General Operations",
     campaign: "operating",
@@ -240,23 +224,23 @@ const PREVIOUS_MISSION_TITLES: Record<string, string> = {
   "security-lobby": "Security (Lobby)",
   "parking-exterior": "Landscaping (Front)",
   "technology-office": "Technology (Office)",
-  "personal-office": "Personal (Office)",
   "general-operations": "General Fund (Door of the Masjid)",
 };
 
 const MISSION_SORT_ORDER: Record<string, number> = {
   "general-operations": 10,
-  "water-for-wudu": 20,
-  "lighting-electricity": 30,
-  "heating-cooling": 40,
-  "cooling-main-hall": 50,
-  "cleaning-facility-care": 60,
-  "security-lobby": 70,
-  "technology-office": 80,
-  "personal-office": 90,
+  "lighting-electricity": 20,
+  "heating-cooling": 30,
+  "cooling-main-hall": 31,
+  "water-for-wudu": 40,
+  "cleaning-facility-care": 50,
+  "security-lobby": 60,
+  "technology-office": 70,
   "parking-exterior": 100,
   "childrens-playground": 110,
 };
+
+const DISABLED_MISSION_SLUGS = ["personal-office"];
 
 const RETIRED_MISSIONS = [
   { slug: "carpet-maintenance", title: "Carpet Maintenance" },
@@ -302,7 +286,7 @@ const ROOMS: RoomSeed[] = [
       "The heart of the masjid, with the mihrab on the qibla wall. Rows of worshippers stand shoulder to shoulder here for daily prayers and Jumu'ah.",
     ...planRect(336, 95, 650, 296, "L1"),
     color: "#c9b48a",
-    mission: "heating-cooling",
+    mission: "lighting-electricity",
     provisional: false,
   },
   {
@@ -373,7 +357,7 @@ const ROOMS: RoomSeed[] = [
     description: "The supplied upper-floor plan labels this area open to below as assumed; that detail remains unconfirmed.",
     ...planRect(340, 86, 651, 198, "L2"),
     color: "#c9b48a",
-    mission: "lighting-electricity",
+    mission: "heating-cooling",
     provisional: true,
     openToBelow: true,
   },
@@ -495,7 +479,7 @@ const ROOMS: RoomSeed[] = [
     description: "Office shown beside the bath / wudu facilities.",
     ...planRect(841, 468, 943, 576, "L1"),
     color: "#d8c7a4",
-    mission: "personal-office",
+    mission: null,
     provisional: false,
   },
   {
@@ -989,6 +973,12 @@ async function main() {
       eq(missionsTable.isDemo, true),
     ));
   }
+  for (const slug of DISABLED_MISSION_SLUGS) {
+    await db.update(missionsTable).set({ isActive: false }).where(and(
+      eq(missionsTable.organizationId, orgId),
+      eq(missionsTable.slug, slug),
+    ));
+  }
 
   const allMissionRows = await db
     .select({ id: missionsTable.id, slug: missionsTable.slug })
@@ -996,7 +986,9 @@ async function main() {
     .where(eq(missionsTable.organizationId, orgId));
   const allMissionIds = Object.fromEntries(allMissionRows.map((row) => [row.slug, row.id]));
   const roomMissionRemaps: { key: string; from: string; to: string | null }[] = [
-    { key: "prayer-hall", from: "carpet-maintenance", to: "heating-cooling" },
+    { key: "prayer-hall", from: "carpet-maintenance", to: "lighting-electricity" },
+    { key: "prayer-hall", from: "heating-cooling", to: "lighting-electricity" },
+    { key: "hall-gallery", from: "lighting-electricity", to: "heating-cooling" },
     { key: "side-room-l1", from: "general-operations", to: "general-operations" },
     { key: "corridor-l1", from: "general-operations", to: "cleaning-facility-care" },
     { key: "gym", from: "heating-cooling", to: "lighting-electricity" },
@@ -1005,7 +997,7 @@ async function main() {
     { key: "annex-east-l1", from: "general-operations", to: "general-operations" },
     { key: "north-office-l1", from: "general-operations", to: "technology-office" },
     { key: "womens-lobby-l1", from: "general-operations", to: "security-lobby" },
-    { key: "south-office-l1", from: "general-operations", to: "personal-office" },
+    { key: "south-office-l1", from: "personal-office", to: null },
     { key: "lobby-l2", from: "general-operations", to: "cleaning-facility-care" },
     { key: "gym-gallery", from: "heating-cooling", to: "lighting-electricity" },
     { key: "classroom-west-1-l2", from: "islamic-education", to: null },
