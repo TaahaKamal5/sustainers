@@ -6,7 +6,7 @@ import {
   useGetImpactSummary, useGetOrganization, useListRecentDonations,
 } from "@workspace/api-client-react";
 import { Page } from "@/components/site-shell";
-import { CountUp, PlanningNotice, ErrorState, Eyebrow, MissionIcon, ProgressBar, Reveal, Sk } from "@/components/bits";
+import { CountUp, ErrorState, Eyebrow, MissionIcon, ProgressBar, Reveal, Sk } from "@/components/bits";
 import { DonorFeed } from "@/components/donor-feed";
 import { compactMoney, money, timeAgo, usePageMeta } from "@/lib/format";
 
@@ -25,7 +25,6 @@ export default function ImpactPage() {
           <h1 className="mt-3 text-5xl font-light md:text-7xl">Counted honestly.</h1>
           <p className="mt-4 max-w-xl text-lg text-muted-foreground">Raised totals include confirmed gifts only. Pledges are listed separately. The operating fund and the capital project are never added together.</p>
         </Reveal>
-        {(s?.isDemoData || org?.isDemoData) && org && <div className="mt-8"><PlanningNotice text={org.demoDisclaimer} /></div>}
       </section>
       {q.isError ? <ErrorState onRetry={() => q.refetch()} /> : !s ? (
         <div className="mx-auto grid max-w-7xl gap-6 px-5 md:grid-cols-2 md:px-8"><Sk className="h-56" /><Sk className="h-56" /><Sk className="h-80 md:col-span-2" /></div>

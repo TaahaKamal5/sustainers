@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { motion, useInView, animate } from "framer-motion";
 import * as Icons from "lucide-react";
-import { AlertTriangle, ArrowUpRight, Info, RotateCw } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, RotateCw } from "lucide-react";
 import type { Mission } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
-import { money, pct, assetUrl } from "@/lib/format";
+import { money, pct } from "@/lib/format";
+import { missionImage } from "@/lib/mission-images";
 
 export function MissionIcon({ name, className }: { name: string; className?: string }) {
   const lib = Icons as unknown as Record<string, Icons.LucideIcon>;
@@ -51,38 +52,6 @@ export function ProgressBar({ raised, goal, tone = "primary", className, tall }:
         viewport={{ once: true }}
         transition={{ duration: 1.4, ease: [0.2, 0.7, 0.2, 1] }}
       />
-    </div>
-  );
-}
-
-export function PlanningBadge({ disclaimer, className, dark }: { disclaimer?: string; className?: string; dark?: boolean }) {
-  return (
-    <span
-      title={disclaimer}
-      data-testid="badge-planning"
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 eyebrow !text-[0.62rem]",
-        dark ? "border-amber-200/30 text-amber-100/90 bg-white/5" : "border-accent/50 text-[hsl(28_60%_32%)] bg-accent/10",
-        className,
-      )}
-    >
-      <Info className="h-3 w-3" /> Planning figures
-    </span>
-  );
-}
-
-export function PlanningNotice({ text, dark }: { text: string; dark?: boolean }) {
-  const cleanText = text
-    .replace(/^\s*demo figures:\s*/i, "")
-    .replace(/\bdemo\b/gi, "planning")
-    .replace(/\bsample\b/gi, "planning");
-  return (
-    <div className={cn("flex items-start gap-3 rounded-xl border px-4 py-3 text-sm", dark ? "border-white/10 bg-white/5 text-white/75" : "border-accent/40 bg-accent/10 text-foreground/80")}>
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-      <p>
-        <span className="font-semibold">Planning figures. </span>
-        {cleanText}
-      </p>
     </div>
   );
 }
@@ -148,7 +117,7 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
 }
 
 export function MissionCard({ m, orgSlug, index = 0, feature }: { m: Mission; orgSlug: string; index?: number; feature?: boolean }) {
-  const img = assetUrl(m.imageUrl);
+  const img = missionImage(m);
   return (
     <Reveal delay={index * 0.06}>
       <Link
@@ -172,7 +141,6 @@ export function MissionCard({ m, orgSlug, index = 0, feature }: { m: Mission; or
             </span>
             <span className="eyebrow !text-[0.6rem] text-white/70">{m.kind === "capital" ? "Capital project" : "Operating"}</span>
           </div>
-          {m.isDemo && <PlanningBadge dark className="absolute right-3 top-3" />}
         </div>
         <div className="flex flex-1 flex-col gap-3 p-5">
           <div className="flex items-start justify-between gap-3">

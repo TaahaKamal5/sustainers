@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { GlazedPartition } from "./room-interiors";
 
 type Vec3 = [number, number, number];
 type Part = { p: Vec3; s: Vec3; r?: number };
@@ -311,6 +312,9 @@ function PrayerCarpet({ w, d, floor }: { w: number; d: number; floor: number }) 
 
 export function PrayerHallInterior({ w, h, d }: { w: number; h: number; d: number }) {
   const floor = -h / 2 + 0.15;
+  const annexDoorWidth = Math.min(3.4, d * 0.22);
+  const annexDoorHeight = Math.min(2.7, h * 0.38);
+  const sideWallSegment = (d - annexDoorWidth) / 2;
   return (
     <group>
       <ambientLight intensity={0.48} color="#fff9ed" />
@@ -319,13 +323,25 @@ export function PrayerHallInterior({ w, h, d }: { w: number; h: number; d: numbe
       <QiblaWall w={w} h={h * 0.98} d={d} floor={floor} />
       {[-1, 1].map((side) => (
         <group key={side} position={[side * (w / 2 - 0.11), 0, 0]} rotation-y={-side * Math.PI / 2}>
-          <HallPiece at={[0, 0, 0]} size={[d, h, 0.20]} color="#eee9df" glow={0.11} />
-          {[-0.29, 0.02, 0.32].map((offset) => (
+          {[-1, 1].map((end) => (
+            <HallPiece key={`annex-door-wall-${end}`} at={[end * (d + annexDoorWidth) / 4, 0, 0]}
+              size={[sideWallSegment, h, 0.20]} color="#eee9df" glow={0.11} />
+          ))}
+          <HallPiece
+            at={[0, (h / 2 + floor + annexDoorHeight) / 2, 0]}
+            size={[annexDoorWidth, h - 0.15 - annexDoorHeight, 0.20]}
+            color="#eee9df"
+            glow={0.11}
+          />
+          {[-0.32, 0.32].map((offset) => (
             <group key={offset} position={[offset * d, h * 0.23, 0.12]}>
               <HallWindow w={d * 0.19} h={h * 0.21} />
             </group>
           ))}
           <HallPiece at={[0, floor + 0.065, 0.12]} size={[d, 0.13, 0.05]} color="#777570" />
+          <group position={[0, floor + annexDoorHeight / 2, 0]} rotation-y={0}>
+            <GlazedPartition w={annexDoorWidth} h={annexDoorHeight} y={0} z={0} doors />
+          </group>
         </group>
       ))}
       <HallCeiling w={w} d={d} y={h / 2 - 0.20} />
@@ -333,10 +349,13 @@ export function PrayerHallInterior({ w, h, d }: { w: number; h: number; d: numbe
   );
 }
 
-export function PrayerRoomInterior({ w, h, d, sisters = false, overlook = false }: {
-  w: number; h: number; d: number; sisters?: boolean; overlook?: boolean;
+export function PrayerRoomInterior({ w, h, d, sisters = false, overlook = false, annexDoorSide }: {
+  w: number; h: number; d: number; sisters?: boolean; overlook?: boolean; annexDoorSide?: -1 | 1;
 }) {
   const floorY = -h / 2 + 0.08;
+  const annexDoorWidth = Math.min(3.4, d * 0.4);
+  const annexDoorHeight = Math.min(2.7, h * 0.68);
+  const annexWallSegment = (d - annexDoorWidth) / 2;
   const rowCount = Math.max(4, Math.floor(d / 1.65));
   const rowLines = useMemo(() => {
     const items: Part[] = [];
@@ -371,14 +390,28 @@ export function PrayerRoomInterior({ w, h, d, sisters = false, overlook = false 
         </>
       )}
 
-      <mesh position={[-w / 2 + 0.12, 0, 0]} receiveShadow>
-        <boxGeometry args={[0.24, h, d]} />
-        <meshStandardMaterial color="#eeeae2" roughness={0.9} />
-      </mesh>
-      <mesh position={[w / 2 - 0.12, 0, 0]} receiveShadow>
-        <boxGeometry args={[0.24, h, d]} />
-        <meshStandardMaterial color="#eeeae2" roughness={0.9} />
-      </mesh>
+      {([-1, 1] as const).map((side) => side === annexDoorSide ? (
+        <group key={`annex-wall-${side}`}>
+          {[-1, 1].map((end) => (
+            <mesh key={end} position={[side * (w / 2 - 0.12), 0, end * (d + annexDoorWidth) / 4]} receiveShadow>
+              <boxGeometry args={[0.24, h, annexWallSegment]} />
+              <meshStandardMaterial color="#eeeae2" roughness={0.9} />
+            </mesh>
+          ))}
+          <mesh position={[side * (w / 2 - 0.12), (h / 2 + floorY + annexDoorHeight) / 2, 0]} receiveShadow>
+            <boxGeometry args={[0.24, h - 0.08 - annexDoorHeight, annexDoorWidth]} />
+            <meshStandardMaterial color="#eeeae2" roughness={0.9} />
+          </mesh>
+          <group position={[side * (w / 2 - 0.12), floorY + annexDoorHeight / 2, 0]} rotation-y={-side * Math.PI / 2}>
+            <GlazedPartition w={annexDoorWidth} h={annexDoorHeight} y={0} z={0} doors />
+          </group>
+        </group>
+      ) : (
+        <mesh key={`annex-wall-${side}`} position={[side * (w / 2 - 0.12), 0, 0]} receiveShadow>
+          <boxGeometry args={[0.24, h, d]} />
+          <meshStandardMaterial color="#eeeae2" roughness={0.9} />
+        </mesh>
+      ))}
       {!overlook && (
         <mesh position={[0, 0, -d / 2 + 0.12]} receiveShadow>
           <boxGeometry args={[w, h, 0.24]} />
@@ -387,6 +420,7 @@ export function PrayerRoomInterior({ w, h, d, sisters = false, overlook = false 
       )}
       {[-1, 1].flatMap((side) =>
         windowZ.map((z, index) => (
+          annexDoorSide === side && Math.abs(z) < annexDoorWidth / 2 + 0.4 ? null :
           <group key={`prayer-room-window-${side}-${index}`} position={[side * (w / 2 - 0.42), 0.1, z]}>
             <mesh>
               <boxGeometry args={[0.09, Math.min(h * 0.58, 2.6), Math.min(2, d * 0.24)]} />

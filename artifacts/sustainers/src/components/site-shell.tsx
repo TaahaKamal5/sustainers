@@ -118,7 +118,7 @@ export function SiteFooter({ orgSlug }: { orgSlug?: string }) {
         <div className="space-y-4">
           <Wordmark light />
           <p className="max-w-sm font-display text-2xl italic text-white/90">Sustain the spaces that sustain us.</p>
-          <p className="max-w-sm text-sm text-white/55">Planning figures are labeled. Annual operating costs are estimates, and pledges are shown separately. The 3D model is an approximation, not a survey.</p>
+          <p className="max-w-sm text-sm text-white/55">Annual operating costs and pledges are displayed separately. The 3D model is an approximation, not a survey.</p>
         </div>
         <div className="space-y-2 text-sm">
           <div className="eyebrow text-white/45">Visit</div>

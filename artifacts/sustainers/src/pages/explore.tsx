@@ -2,20 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, Box, Building2, ChevronLeft, ChevronRight, Expand, Layers, Map as MapIcon, Pause, Play, Route as RouteIcon, Shrink, X, Info, Home,
+  ArrowLeft, Box, Building2, ChevronLeft, ChevronRight, Expand, Layers, Map as MapIcon, Route as RouteIcon, Shrink, X, Info, Home, Radio,
 } from "lucide-react";
 import {
-  getGetSceneQueryKey, getListMissionsQueryKey, useGetOrganization, useGetScene, useListMissions,
+  getGetImpactSummaryQueryKey, getGetSceneQueryKey, getListMissionsQueryKey, useGetImpactSummary, useGetOrganization, useGetScene, useListMissions,
   type Hotspot,
 } from "@workspace/api-client-react";
+import { QRCodeSVG } from "qrcode.react";
 import MosqueScene, { defaultGoal, roomGoal, type CameraGoal, type ViewMode } from "@/components/three/mosque-scene";
 import { iaaInteriorLayout, iaaRoomKey } from "@/components/three/iaa-interior-layout";
 import { entranceView, tourView } from "@/components/three/mosque-footprint";
 import { roomFitout } from "@/components/three/room-fitout";
 import { MissionPath } from "@/components/mission-path";
-import { AnnualSustainingFact, PlanningBadge, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
+import { AnnualSustainingFact, ErrorState, MissionIcon, ProgressBar, ProvisionalTag } from "@/components/bits";
 import { cn } from "@/lib/utils";
-import { hasWebGL, money, prefersReducedMotion, usePageMeta } from "@/lib/format";
+import { hasWebGL, money, prefersReducedMotion, usePageMeta, BASE } from "@/lib/format";
+import { buildCampaignTour } from "@/lib/campaign-display";
 
 const roomGroupLabels = { classroom: "Classroom", office: "Office" };
 const roomGroupRepresentatives = { classroom: "upper-classrooms", office: "north-office-l1" };
@@ -32,6 +34,10 @@ export default function ExplorePage() {
   const { data: org } = useGetOrganization(orgSlug);
   const sceneQ = useGetScene(orgSlug, { query: { enabled: !!orgSlug, queryKey: getGetSceneQueryKey(orgSlug) } });
   const { data: missions = [] } = useListMissions(orgSlug, undefined, { query: { enabled: !!orgSlug, queryKey: getListMissionsQueryKey(orgSlug) } });
+  const [liveView, setLiveView] = useState(false);
+  const impactQ = useGetImpactSummary(orgSlug, {
+    query: { enabled: liveView && !!orgSlug, queryKey: getGetImpactSummaryQueryKey(orgSlug), refetchInterval: liveView ? 3000 : false },
+  });
   const scene = useMemo(() => sceneQ.data && iaaInteriorLayout(sceneQ.data), [sceneQ.data]);
   const deepRoom = requestedRoom && (scene?.organizationSlug === "iaa" && !scene.rooms.some(({ key }) => key === requestedRoom)
     ? iaaRoomKey(requestedRoom) : requestedRoom);
@@ -49,12 +55,11 @@ export default function ExplorePage() {
   const [hoveredHotspot, setHoveredHotspot] = useState<Hotspot | null>(null);
   const [goal, setGoal] = useState<CameraGoal | null>(null);
   const [tourIdx, setTourIdx] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
   const [fs, setFs] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const floors = useMemo(() => (scene ? [...scene.floors].sort((a, b) => a.level - b.level) : []), [scene]);
-  const tour = useMemo(() => (scene ? [...scene.tour].sort((a, b) => a.order - b.order) : []), [scene]);
+  const tour = useMemo(() => scene ? buildCampaignTour(scene, missions) : [], [scene, missions]);
   const missionBySlug = useMemo(() => Object.fromEntries(missions.map((m) => [m.slug, m])), [missions]);
   const room = scene?.rooms.find((r) => r.key === selected) ?? null;
   const roomMission = room?.missionSlug ? missionBySlug[room.missionSlug] : undefined;
@@ -88,7 +93,6 @@ export default function ExplorePage() {
       setSelected(key);
       setHotspot(null);
       setTourIdx(null);
-      setPlaying(false);
       setGoal({ ...roomGoal(r, scene), ...(instant ? { instant: true } : {}) });
     },
     [scene, floors],
@@ -102,7 +106,6 @@ export default function ExplorePage() {
     setLevel(null);
     setSelected(null);
     setTourIdx(null);
-    setPlaying(false);
     setHotspot(entranceHotspot);
     setGoal({
       key: `womens-entrance-${Date.now()}`,
@@ -164,15 +167,6 @@ export default function ExplorePage() {
   );
 
   useEffect(() => {
-    if (!playing || tourIdx == null) return;
-    const t = setTimeout(() => {
-      if (tourIdx + 1 < tour.length) applyStop(tourIdx + 1);
-      else setPlaying(false);
-    }, 9000);
-    return () => clearTimeout(t);
-  }, [playing, tourIdx, tour.length, applyStop]);
-
-  useEffect(() => {
     const on = () => setFs(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", on);
     return () => document.removeEventListener("fullscreenchange", on);
@@ -187,7 +181,6 @@ export default function ExplorePage() {
     setMode(m);
     setSelected(null);
     setTourIdx(null);
-    setPlaying(false);
     if (m === "interior") {
       setRoofOff(true);
       const lv = level ?? floors[0]?.level ?? 1;
@@ -234,8 +227,8 @@ export default function ExplorePage() {
         <div className="absolute inset-0 overflow-y-auto bg-background pb-20 pt-24 text-foreground">
           <div className="mx-auto max-w-6xl px-5">
             {!webgl && <p className="mb-6 rounded-xl border bg-card p-4 text-sm">Your device does not support 3D graphics, so here is the masjid as a mission path.</p>}
-            <h1 className="mb-6 text-4xl">Mission path</h1>
-            <MissionPath scene={scene} missions={missions} orgSlug={orgSlug} selected={selected} onSelect={setSelected} />
+            <h1 className="mb-6 text-4xl">Operating campaigns</h1>
+            <MissionPath missions={missions} orgSlug={orgSlug} />
           </div>
         </div>
       ) : (
@@ -292,6 +285,9 @@ export default function ExplorePage() {
               <span className="hidden sm:inline">{flat ? "3D view" : "Mission path"}</span>
             </button>
           )}
+          <button onClick={() => setLiveView(true)} data-testid="button-live-view" className={cn("flex items-center gap-2 rounded-full border px-4 py-2 text-sm backdrop-blur", flat ? "border-border bg-card text-foreground" : "border-white/15 bg-white/5")}>
+            <Radio className="h-4 w-4" /> <span className="hidden sm:inline">Live view</span>
+          </button>
           <button onClick={toggleFs} data-testid="button-fullscreen" aria-label="Fullscreen" className={cn("grid h-10 w-10 place-items-center rounded-full border backdrop-blur", flat ? "border-border bg-card text-foreground" : "border-white/15 bg-white/5")}>
             {fs ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
           </button>
@@ -369,7 +365,7 @@ export default function ExplorePage() {
               )}
             </div>
             {tour.length > 0 && tourIdx == null && (
-              <button onClick={() => { applyStop(0); setPlaying(true); }} data-testid="button-start-tour" className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent py-3 text-sm font-semibold text-accent-foreground shadow-[0_12px_30px_-12px_hsl(33_78%_50%)]">
+              <button onClick={() => applyStop(0)} data-testid="button-start-tour" className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent py-3 text-sm font-semibold text-accent-foreground shadow-[0_12px_30px_-12px_hsl(33_78%_50%)]">
                 <RouteIcon className="h-4 w-4" /> Take the guided tour
               </button>
             )}
@@ -406,7 +402,6 @@ export default function ExplorePage() {
                       <div className="flex items-center gap-2">
                         <MissionIcon name={roomMission.icon} className="h-5 w-5 text-primary" />
                         <div className="font-display text-lg leading-tight">{roomMission.title}</div>
-                        {roomMission.isDemo && <PlanningBadge className="ml-auto" />}
                       </div>
                       <p className="text-sm text-muted-foreground">{roomMission.summary}</p>
                       <AnnualSustainingFact goalCents={roomMission.goalCents} kind={roomMission.kind} compact />
@@ -457,7 +452,7 @@ export default function ExplorePage() {
               <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} className="absolute bottom-4 left-1/2 z-30 w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 rounded-3xl border border-white/10 bg-[hsl(218_50%_9%/.82)] p-5 backdrop-blur-xl md:bottom-6">
                 <div className="flex items-center justify-between">
                   <div className="eyebrow text-amber-200/70">Stop {tourIdx + 1} of {tour.length}</div>
-                  <button onClick={() => { setTourIdx(null); setPlaying(false); }} className="text-white/60" data-testid="button-end-tour" aria-label="End tour"><X className="h-4 w-4" /></button>
+                  <button onClick={() => setTourIdx(null)} className="text-white/60" data-testid="button-end-tour" aria-label="End tour"><X className="h-4 w-4" /></button>
                 </div>
                 <AnimatePresence mode="wait">
                   <motion.div key={tourIdx} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.4 }}>
@@ -467,7 +462,6 @@ export default function ExplorePage() {
                 </AnimatePresence>
                 <div className="mt-4 flex items-center gap-2">
                   <button disabled={tourIdx === 0} onClick={() => applyStop(tourIdx - 1)} data-testid="button-tour-prev" className="grid h-9 w-9 place-items-center rounded-full border border-white/15 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
-                  <button onClick={() => setPlaying(!playing)} data-testid="button-tour-play" className="grid h-9 w-9 place-items-center rounded-full bg-[hsl(38_60%_88%)] text-[hsl(218_50%_10%)]">{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button>
                   <button disabled={tourIdx >= tour.length - 1} onClick={() => applyStop(tourIdx + 1)} data-testid="button-tour-next" className="grid h-9 w-9 place-items-center rounded-full border border-white/15 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
                   <div className="ml-3 flex flex-1 gap-1">
                     {tour.map((s, i) => (
@@ -493,6 +487,56 @@ export default function ExplorePage() {
           <span>{scene.disclaimer}</span>
         </div>
       )}
+
+      <AnimatePresence>
+        {liveView && (
+          <motion.div
+            className="absolute inset-0 z-50 grid place-items-center bg-[hsl(218_55%_7%/.82)] p-4 backdrop-blur-md"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={(event) => { if (event.target === event.currentTarget) setLiveView(false); }}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="live-view-title"
+              className="relative w-full max-w-2xl rounded-3xl border bg-card p-6 text-foreground shadow-2xl md:p-9"
+              initial={{ opacity: 0, y: 18, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            >
+              <button onClick={() => setLiveView(false)} aria-label="Close live view" data-testid="button-close-live-view" className="absolute right-5 top-5 rounded-full border p-2">
+                <X className="h-4 w-4" />
+              </button>
+              <div className="eyebrow text-primary">Live operating fund</div>
+              <h2 id="live-view-title" className="mt-2 font-display text-4xl md:text-5xl">Current giving</h2>
+              <div className="mt-7 grid items-center gap-8 sm:grid-cols-[1fr_auto]">
+                <div>
+                  {impactQ.data ? (
+                    <>
+                      <div className="font-display text-5xl font-light tabular-nums" data-testid="text-live-operating-total">{money(impactQ.data.operating.raisedCents)}</div>
+                      <p className="mt-2 text-muted-foreground">raised for masjid operating costs</p>
+                      <p className="mt-4 text-sm text-muted-foreground">
+                        {impactQ.data.operating.percent.toFixed(1)}% of {money(impactQ.data.operating.goalCents)} · {impactQ.data.donorCount} supporters
+                      </p>
+                    </>
+                  ) : impactQ.isError ? (
+                    <ErrorState title="The live total could not load" onRetry={() => impactQ.refetch()} />
+                  ) : (
+                    <p className="text-muted-foreground">Loading the current total…</p>
+                  )}
+                </div>
+                <div className="mx-auto rounded-2xl border bg-white p-4">
+                  <QRCodeSVG value={`${window.location.origin}${BASE}/${orgSlug}/donate?mission=general-operations`} size={176} level="M" />
+                  <p className="mt-2 text-center text-xs font-medium text-slate-700">Scan to give</p>
+                </div>
+              </div>
+              <p className="mt-6 text-xs text-muted-foreground">The total refreshes automatically as confirmed gifts arrive.</p>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

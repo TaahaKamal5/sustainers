@@ -46,7 +46,7 @@ interface MissionSeed {
 const MISSIONS: MissionSeed[] = [
   {
     slug: "water-for-wudu",
-    title: "Water (Wudu)",
+    title: "Water",
     campaign: "operating",
     icon: "Droplets",
     goal: 50_000,
@@ -78,7 +78,7 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "heating-cooling",
-    title: "Heating (Main Hall)",
+    title: "Heating",
     campaign: "operating",
     icon: "Thermometer",
     goal: 32_500,
@@ -94,7 +94,7 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "cooling-main-hall",
-    title: "Cooling (Main Hall)",
+    title: "Cooling",
     campaign: "operating",
     icon: "Snowflake",
     goal: 32_500,
@@ -110,7 +110,7 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "cleaning-facility-care",
-    title: "Cleaning (Lobby)",
+    title: "Cleaning",
     campaign: "operating",
     icon: "Sparkles",
     goal: 40_000,
@@ -126,7 +126,7 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "security-lobby",
-    title: "Security (Lobby)",
+    title: "Security",
     campaign: "operating",
     icon: "ShieldCheck",
     goal: 30_000,
@@ -142,7 +142,7 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "parking-exterior",
-    title: "Landscaping (Front)",
+    title: "Landscaping",
     campaign: "operating",
     icon: "Trees",
     goal: 40_000,
@@ -158,7 +158,7 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "technology-office",
-    title: "Technology (Office)",
+    title: "Technology",
     campaign: "operating",
     icon: "Monitor",
     goal: 30_000,
@@ -174,7 +174,7 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "personal-office",
-    title: "Personal (Office)",
+    title: "Personal",
     campaign: "operating",
     icon: "Users",
     goal: 30_000,
@@ -190,14 +190,14 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "general-operations",
-    title: "General Fund (Door of the Masjid)",
+    title: "General Operations",
     campaign: "operating",
     icon: "Building2",
     goal: 30_000,
     raised: 10_000,
-    summary: "A flexible gift toward the everyday needs of the masjid.",
+    summary: "Support the shared needs that keep the masjid running every day.",
     description:
-      "This estimated annual budget supports the general needs of the masjid. Gifts through the main entrance help sustain the shared spaces and services used by the whole community.",
+      "This annual budget supports the shared needs of the masjid. Gifts given at the main entrance help sustain the spaces and services used by the whole community.",
     impact: [
       "$100/month covers 4% of this annual estimate",
       "$250 supports a shared masjid need",
@@ -229,6 +229,33 @@ const LEGACY_MISSION_TITLES: Record<string, string> = {
   "cleaning-facility-care": "Cleaning and Facility Care",
   "parking-exterior": "Parking and Exterior Maintenance",
   "general-operations": "General Operations",
+};
+
+const PREVIOUS_MISSION_TITLES: Record<string, string> = {
+  "water-for-wudu": "Water (Wudu)",
+  "lighting-electricity": "Electricity",
+  "heating-cooling": "Heating (Main Hall)",
+  "cooling-main-hall": "Cooling (Main Hall)",
+  "cleaning-facility-care": "Cleaning (Lobby)",
+  "security-lobby": "Security (Lobby)",
+  "parking-exterior": "Landscaping (Front)",
+  "technology-office": "Technology (Office)",
+  "personal-office": "Personal (Office)",
+  "general-operations": "General Fund (Door of the Masjid)",
+};
+
+const MISSION_SORT_ORDER: Record<string, number> = {
+  "general-operations": 10,
+  "water-for-wudu": 20,
+  "lighting-electricity": 30,
+  "heating-cooling": 40,
+  "cooling-main-hall": 50,
+  "cleaning-facility-care": 60,
+  "security-lobby": 70,
+  "technology-office": 80,
+  "personal-office": 90,
+  "parking-exterior": 100,
+  "childrens-playground": 110,
 };
 
 const RETIRED_MISSIONS = [
@@ -673,13 +700,6 @@ const HOTSPOTS: {
     mission: "parking-exterior",
   },
   {
-    label: "Future playground",
-    description: "Proposed site of the Children's Playground capital project (location is illustrative).",
-    position: [40, 0.5, 8],
-    roomKey: null,
-    mission: "childrens-playground",
-  },
-  {
     label: "Women's entrance",
     description: "The separate entrance shown beside the women's lobby.",
     position: [-33, 2, -10],
@@ -810,16 +830,6 @@ const TOUR: {
     roomKey: "upper-classrooms",
     missionSlug: null,
   },
-  {
-    title: "A place for the children",
-    narration: "Beside the masjid, a proposed playground: a separate capital project, distinct from the operating fund.",
-    cameraPosition: [62, 18, 36],
-    cameraTarget: [40, 0, 8],
-    mode: "exterior",
-    floorKey: null,
-    roomKey: null,
-    missionSlug: "childrens-playground",
-  },
 ];
 
 const FIRST_NAMES = [
@@ -944,23 +954,25 @@ async function main() {
         description: m.description,
         icon: m.icon,
         goalCents: usd(m.goal),
-        sortOrder: (i + 1) * 10,
+        sortOrder: MISSION_SORT_ORDER[m.slug] ?? (i + 1) * 10,
         isActive: true,
         isDemo: true,
         impactStatements: m.impact,
       }).onConflictDoNothing();
-    } else if (existing.isDemo && existing.title === LEGACY_MISSION_TITLES[m.slug]) {
-      // Migrate only untouched seed records. Admin-edited missions keep their
-      // current copy and budgets on subsequent seed runs.
-      await db.update(missionsTable).set({
-        title: m.title,
-        summary: m.summary,
-        description: m.description,
-        icon: m.icon,
-        goalCents: usd(m.goal),
-        sortOrder: (i + 1) * 10,
-        impactStatements: m.impact,
-      }).where(eq(missionsTable.id, existing.id));
+    } else if ([m.title, LEGACY_MISSION_TITLES[m.slug], PREVIOUS_MISSION_TITLES[m.slug]].includes(existing.title)) {
+      const sortOrder = MISSION_SORT_ORDER[m.slug] ?? (i + 1) * 10;
+      const updateValues = existing.isDemo
+        ? {
+            title: m.title,
+            summary: m.summary,
+            description: m.description,
+            icon: m.icon,
+            goalCents: usd(m.goal),
+            sortOrder,
+            impactStatements: m.impact,
+          }
+        : { title: m.title, sortOrder };
+      await db.update(missionsTable).set(updateValues).where(eq(missionsTable.id, existing.id));
     }
     const [row] = await db
       .select()
@@ -1052,6 +1064,14 @@ async function main() {
   }).where(and(
     eq(hotspotsTable.organizationId, orgId),
     eq(hotspotsTable.label, "Parking lot"),
+  ));
+  await db.delete(hotspotsTable).where(and(
+    eq(hotspotsTable.organizationId, orgId),
+    eq(hotspotsTable.label, "Future playground"),
+  ));
+  await db.delete(tourStopsTable).where(and(
+    eq(tourStopsTable.organizationId, orgId),
+    eq(tourStopsTable.title, "A place for the children"),
   ));
   await db.update(tourStopsTable).set({ missionSlug: "lighting-electricity" }).where(and(
     eq(tourStopsTable.organizationId, orgId),

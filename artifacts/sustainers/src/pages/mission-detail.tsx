@@ -2,9 +2,10 @@ import { Link, useParams } from "wouter";
 import { ArrowLeft, Box, Check } from "lucide-react";
 import { getGetMissionQueryKey, useGetMission, useGetOrganization } from "@workspace/api-client-react";
 import { Page } from "@/components/site-shell";
-import { AnnualSustainingFact, CountUp, PlanningBadge, PlanningNotice, ErrorState, Eyebrow, MissionIcon, ProgressBar, ProvisionalTag, Reveal, Sk } from "@/components/bits";
+import { AnnualSustainingFact, CountUp, ErrorState, Eyebrow, MissionIcon, ProgressBar, ProvisionalTag, Reveal, Sk } from "@/components/bits";
 import { DonorFeed } from "@/components/donor-feed";
-import { assetUrl, money, pct, usePageMeta } from "@/lib/format";
+import { money, pct, usePageMeta } from "@/lib/format";
+import { missionImage } from "@/lib/mission-images";
 
 export default function MissionDetailPage() {
   const { orgSlug = "", missionSlug = "" } = useParams<{ orgSlug: string; missionSlug: string }>();
@@ -21,14 +22,13 @@ export default function MissionDetailPage() {
       ) : (
         <>
           <section className="relative overflow-hidden tile-blue text-[hsl(38_40%_94%)]">
-            {m.imageUrl ? <img src={assetUrl(m.imageUrl)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" /> : <div className="absolute inset-0 girih" />}
+            <img src={missionImage(m)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
             <div className="absolute inset-0 bg-gradient-to-t from-[hsl(218_60%_8%/.9)] to-transparent" />
             <div className="relative mx-auto max-w-7xl px-5 pb-14 pt-12 md:px-8">
               <Link href={`/${orgSlug}/missions`} className="inline-flex items-center gap-2 text-sm text-white/70 hover:text-white" data-testid="link-back-missions"><ArrowLeft className="h-4 w-4" /> All missions</Link>
               <div className="mt-10 flex items-center gap-3">
                 <span className="grid h-12 w-12 place-items-center rounded-full border border-white/20 bg-white/10"><MissionIcon name={m.icon} className="h-5 w-5" /></span>
                 <span className="eyebrow text-amber-200/80">{m.kind === "capital" ? "Capital project · separate fund" : `Operating · ${m.campaignName}`}</span>
-                {m.isDemo && <PlanningBadge dark />}
               </div>
               <h1 className="rise mt-4 max-w-4xl text-5xl font-light md:text-7xl">{m.title}</h1>
               <p className="rise mt-4 max-w-2xl text-lg text-white/75" style={{ animationDelay: ".15s" }}>{m.summary}</p>
@@ -36,7 +36,6 @@ export default function MissionDetailPage() {
           </section>
           <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:px-8 lg:grid-cols-[1.4fr_1fr]">
             <div className="space-y-12">
-              {m.isDemo && org && <PlanningNotice text={org.demoDisclaimer} />}
               <Reveal><p className="whitespace-pre-line text-lg leading-relaxed text-foreground/80">{m.description}</p></Reveal>
               {m.impactStatements.length > 0 && (
                 <Reveal>

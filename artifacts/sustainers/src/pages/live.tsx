@@ -9,6 +9,7 @@ import {
   type LiveMode, type LiveStateUpdate,
 } from "@workspace/api-client-react";
 import { LiveStage } from "@/components/live-stage";
+import { buildCampaignTour, orderedOperatingMissions } from "@/lib/campaign-display";
 import { ErrorState, Sk } from "@/components/bits";
 import { Wordmark } from "@/components/site-shell";
 import { cn } from "@/lib/utils";
@@ -106,7 +107,9 @@ function LiveControlInner({ orgSlug }: { orgSlug: string }) {
   const member = me.data?.memberships.some((m) => m.organizationSlug === orgSlug);
   if (me.isLoading || !state) return <div className="mx-auto max-w-6xl p-8"><Sk className="h-[70vh]" /></div>;
   if (!member) return <div className="min-h-[100dvh] bg-background"><ErrorState title="Presenter access required" detail="Only members of this organization can steer the live display. Ask an admin to invite you." /></div>;
-  const tourLen = d.scene?.tour.length ?? 0;
+  const operatingMissions = orderedOperatingMissions(d.missions ?? []);
+  const tourStops = d.scene ? buildCampaignTour(d.scene, operatingMissions) : [];
+  const tourLen = tourStops.length;
 
   return (
     <div className="min-h-[100dvh] bg-[hsl(218_48%_9%)] text-[hsl(38_38%_92%)]">
@@ -137,7 +140,7 @@ function LiveControlInner({ orgSlug }: { orgSlug: string }) {
             <div className="eyebrow mb-2 text-white/45">Spotlight mission</div>
             <select value={state.missionSlug ?? ""} onChange={(e) => send({ missionSlug: e.target.value || null, mode: "mission" })} data-testid="select-live-mission" className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm">
               <option value="">Choose a mission</option>
-              {(d.missions ?? []).map((m) => <option key={m.slug} value={m.slug} className="text-black">{m.title}</option>)}
+              {operatingMissions.map((m) => <option key={m.slug} value={m.slug} className="text-black">{m.title}</option>)}
             </select>
           </section>
           <section className="space-y-2">
@@ -157,7 +160,7 @@ function LiveControlInner({ orgSlug }: { orgSlug: string }) {
             <div className="eyebrow mb-2 text-white/45">Tour</div>
             <div className="flex items-center gap-2">
               <button disabled={!tourLen} onClick={() => send({ mode: "tour", tourStopIndex: Math.max(0, (state.tourStopIndex ?? 0) - 1) })} data-testid="button-live-tour-prev" className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
-              <div className="flex-1 text-center text-sm">{state.tourStopIndex != null && tourLen ? `Stop ${state.tourStopIndex + 1} of ${tourLen}: ${d.scene?.tour[state.tourStopIndex]?.title ?? ""}` : "Free orbit"}</div>
+              <div className="flex-1 text-center text-sm">{state.tourStopIndex != null && tourLen ? `Stop ${state.tourStopIndex + 1} of ${tourLen}: ${tourStops[state.tourStopIndex]?.title ?? ""}` : "Free orbit"}</div>
               <button disabled={!tourLen} onClick={() => send({ mode: "tour", tourStopIndex: state.tourStopIndex == null ? 0 : Math.min(tourLen - 1, state.tourStopIndex + 1) })} data-testid="button-live-tour-next" className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
             </div>
             <button onClick={() => send({ mode: "tour", tourStopIndex: null })} className="mt-2 w-full text-xs text-white/50 hover:text-white" data-testid="button-live-tour-orbit">Switch to free orbit</button>

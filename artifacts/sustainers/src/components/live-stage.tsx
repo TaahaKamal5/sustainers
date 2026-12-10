@@ -8,6 +8,7 @@ import { BASE, money, pct, timeAgo } from "@/lib/format";
 import type { CameraGoal } from "@/components/three/mosque-scene";
 import { tourView } from "@/components/three/mosque-footprint";
 import { iaaInteriorLayout } from "@/components/three/iaa-interior-layout";
+import { buildCampaignTour, orderedOperatingMissions } from "@/lib/campaign-display";
 
 const MosqueScene = lazy(() => import("@/components/three/mosque-scene"));
 
@@ -22,9 +23,13 @@ export type LiveData = {
 
 export function LiveStage({ state, org, impact, recent = [], missions = [], scene: sourceScene, preview }: LiveData & { preview?: boolean }) {
   const scene = useMemo(() => sourceScene && iaaInteriorLayout(sourceScene), [sourceScene]);
-  const mission = missions.find((m) => m.slug === state.missionSlug) ?? missions[0];
-  const donateUrl = `${window.location.origin}${BASE}/${state.organizationSlug}/donate`;
-  const tour = useMemo(() => (scene ? [...scene.tour].sort((a, b) => a.order - b.order) : []), [scene]);
+  const operatingMissions = useMemo(() => orderedOperatingMissions(missions), [missions]);
+  const mission = operatingMissions.find((m) => m.slug === state.missionSlug) ?? operatingMissions[0];
+  const operatingSlugs = useMemo(() => new Set(operatingMissions.map((m) => m.slug)), [operatingMissions]);
+  const operatingRecent = recent.filter((donation) => operatingSlugs.has(donation.missionSlug));
+  const donationMissionSlug = operatingSlugs.has(state.missionSlug ?? "") ? state.missionSlug : "general-operations";
+  const donateUrl = `${window.location.origin}${BASE}/${state.organizationSlug}/donate?mission=${donationMissionSlug}`;
+  const tour = useMemo(() => scene ? buildCampaignTour(scene, operatingMissions) : [], [scene, operatingMissions]);
   const stop = state.tourStopIndex != null ? tour[state.tourStopIndex % Math.max(1, tour.length)] : undefined;
   const goal: CameraGoal | null = scene && stop ? { key: `live-${stop.id}`, ...tourView(scene, stop) } : null;
   const levelOf = (k: string | null | undefined) => scene?.floors.find((f) => f.key === k)?.level ?? null;
@@ -61,18 +66,11 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
           className={cn("absolute inset-0 flex flex-col justify-center", preview ? "px-[5%]" : "px-[7cqw]", state.mode === "tour" && "pointer-events-none justify-end pb-[8cqh]")}
         >
           {state.mode === "overview" && impact && (
-            <div className="grid items-end gap-[4cqw] md:grid-cols-[1.4fr_1fr]">
-              <div>
+            <div className="max-w-[85cqw]">
                 <div className={cn("eyebrow text-amber-200/70", preview && "!text-[8px]")}>{state.headline ?? `${org?.shortName ?? ""} operating fund`}</div>
                 <div className={"mt-[1cqh] font-display text-[9cqw] font-light leading-none"}><CountUp value={impact.operating.raisedCents} /></div>
                 <div className="mt-[3cqh] h-[1.4cqh] overflow-hidden rounded-full bg-white/10"><motion.div className="h-full rounded-full bg-[hsl(38_70%_72%)]" initial={{ width: 0 }} animate={{ width: `${impact.operating.percent}%` }} transition={{ duration: 2 }} /></div>
-                <div className={"mt-[2cqh] text-[1.6cqw] text-white/70"}>{impact.operating.percent.toFixed(1)}% of {money(impact.operating.goalCents)} · {impact.donorCount} donors</div>
-              </div>
-              <div className="rounded-[2cqw] border border-amber-200/25 bg-white/5 p-[2.5cqw] backdrop-blur">
-                <div className={cn("eyebrow text-amber-200/70", preview && "!text-[7px]")}>Capital project · separate</div>
-                <div className={"mt-[1cqh] font-display text-[4cqw] leading-none"}><CountUp value={impact.capital.raisedCents} /></div>
-                <div className={"mt-[1cqh] text-[1.1cqw] text-white/60"}>of {money(impact.capital.goalCents)}</div>
-              </div>
+                <div className={"mt-[2cqh] text-[1.6cqw] text-white/70"}>{impact.operating.percent.toFixed(1)}% of {money(impact.operating.goalCents)} operating costs</div>
             </div>
           )}
 
@@ -80,7 +78,7 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
             <div className="max-w-[70cqw]">
               <div className="flex items-center gap-[1cqw] text-amber-200/80">
                 <MissionIcon name={mission.icon} className={preview ? "h-4 w-4" : "h-[3cqw] w-[3cqw]"} />
-                <span className={cn("eyebrow", preview && "!text-[8px]")}>{mission.kind === "capital" ? "Capital project" : "Tonight we sustain"}</span>
+                <span className={cn("eyebrow", preview && "!text-[8px]")}>Operating campaign</span>
               </div>
               <h1 className={"mt-[2cqh] text-[6cqw] font-light leading-[0.95]"}>{state.headline ?? mission.title}</h1>
               <p className={"mt-[2cqh] max-w-[55cqw] text-[1.6cqw] text-white/70"}>{state.message ?? mission.summary}</p>
@@ -113,7 +111,7 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
               <h1 className={"mt-[2cqh] text-[8cqw] font-light leading-none"}>{state.headline ?? <>JazakAllahu <em className="text-[hsl(36_74%_68%)]">khayran</em></>}</h1>
               <p className={"mx-auto mt-[3cqh] max-w-[60cqw] text-[1.8cqw] text-white/75"}>{state.message ?? "To every family who gave tonight. The lights stay on because of you."}</p>
               <div className="mx-auto mt-[5cqh] flex max-w-[80cqw] flex-wrap justify-center gap-[1cqw]">
-                {recent.slice(0, 12).map((d, i) => (
+                {operatingRecent.slice(0, 12).map((d, i) => (
                   <motion.span key={d.id} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6 + i * 0.12 }} className={"rounded-full border border-white/15 bg-white/5 px-[1.4cqw] py-[0.6cqh] text-[1.3cqw]"}>{d.displayName}</motion.span>
                 ))}
               </div>
@@ -143,14 +141,11 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
         <span className="relative flex h-2.5 w-2.5"><span className="absolute inset-0 animate-ping rounded-full bg-red-400/70" /><span className="relative h-2.5 w-2.5 rounded-full bg-red-400" /></span>
         <span className={cn("eyebrow text-white/70", preview && "!text-[7px]")}>Live</span>
       </div>
-      {org?.isDemoData && (
-        <div className={cn("absolute left-[3cqw] top-[4cqh] eyebrow text-amber-100/60", preview && "left-2 top-2 !text-[7px]")}>Planning figures · not verified {org.shortName} finances</div>
-      )}
       <AnimatePresence>
-        {state.showDonorFeed && recent.length > 0 && (
+        {state.showDonorFeed && operatingRecent.length > 0 && (
           <motion.div initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }} className={cn("absolute bottom-[4cqh] right-[3cqw] w-[26cqw] space-y-[1cqh]", preview && "bottom-2 right-2")}>
             <AnimatePresence initial={false}>
-              {recent.slice(0, 4).map((d) => (
+              {operatingRecent.slice(0, 4).map((d) => (
                 <motion.div layout key={d.id} initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={cn("rounded-[1cqw] border border-white/10 bg-[hsl(218_50%_9%/.7)] px-[1.2cqw] py-[1cqh] backdrop-blur", preview && "py-0.5")}>
                   <div className={"flex justify-between text-[1.1cqw]"}><b>{d.displayName}</b><span className="tabular-nums text-amber-200">{money(d.amountCents)}{d.frequency === "monthly" ? "/mo" : ""}</span></div>
                   <div className={"truncate text-[0.85cqw] text-white/55"}>{d.missionTitle} · {timeAgo(d.createdAt)}</div>

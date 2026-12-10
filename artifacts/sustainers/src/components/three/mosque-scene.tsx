@@ -756,7 +756,14 @@ function RoomVolume({
         </group>
       )}
       {detailedPrayerRoom && (state !== "dim" || showContext) && (
-        <PrayerRoomInterior w={w} h={h} d={d} sisters={fitout?.kind === "sisters-prayer"} overlook={overlook} />
+        <PrayerRoomInterior
+          w={w}
+          h={h}
+          d={d}
+          sisters={fitout?.kind === "sisters-prayer"}
+          overlook={overlook}
+          annexDoorSide={room.key === "side-room-l1" ? 1 : room.key === "annex-east-l1" ? -1 : undefined}
+        />
       )}
       {overlook && (state !== "dim" || showContext) && (
         <GlazedPartition w={w * 0.975} h={h * 0.95} y={0} z={-d / 2 + 0.08} />
@@ -1142,10 +1149,11 @@ export function roomGoal(room: Room, scene?: Scene): CameraGoal {
     };
   }
   if (["side-room-l1", "annex-east-l1"].includes(room.key)) {
+    const connectionSide = room.key === "side-room-l1" ? 1 : -1;
     return {
       key: `room-${room.key}-${Date.now()}`,
-      position: [x + w * 0.24, y + 1.6, z + d * 0.3],
-      target: [x, y, z],
+      position: [x - connectionSide * w * 0.24, y + 1.6, z + d * 0.22],
+      target: [x + connectionSide * w * 0.47, y + 0.6, z],
       lift: 0,
     };
   }

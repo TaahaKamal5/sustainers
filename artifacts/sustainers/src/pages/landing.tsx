@@ -6,7 +6,7 @@ import exteriorImg from "@assets/front2_1796707177939.png";
 import wuduImg from "@assets/generated_images/wudu.jpg";
 import hallImg from "@assets/generated_images/prayer_hall.jpg";
 import { Page } from "@/components/site-shell";
-import { CountUp, PlanningBadge, ErrorState, Eyebrow, ProgressBar, Reveal, Sk } from "@/components/bits";
+import { CountUp, ErrorState, Eyebrow, ProgressBar, Reveal, Sk } from "@/components/bits";
 import { assetUrl, usePageMeta } from "@/lib/format";
 
 const KEEPS = [
@@ -77,7 +77,6 @@ export default function Landing() {
               </Link>
             </Reveal>
             <div className="flex flex-col justify-center gap-8">
-              {featured.isDemoData && <PlanningBadge className="self-start" />}
               {impact ? (
                 <>
                   <Reveal>
