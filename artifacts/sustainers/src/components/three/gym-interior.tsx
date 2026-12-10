@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { GlazedPartition, InteriorWall } from "./room-interiors";
+import type { RoomPortal } from "./iaa-interior-layout";
 
 type Vec3 = [number, number, number];
 type Part = { p: Vec3; s: Vec3; r?: number };
@@ -107,7 +109,7 @@ function BasketballGoal({ end, floorY, courtLength }: { end: -1 | 1; floorY: num
   );
 }
 
-export function GymInterior({ w, h, d }: { w: number; h: number; d: number }) {
+export function GymInterior({ w, h, d, portals }: { w: number; h: number; d: number; portals: RoomPortal[] }) {
   const floorY = -h / 2 + 0.08;
   const ceilingY = h / 2 - 0.15;
   const courtWidth = Math.min(w * 0.78, 15);
@@ -147,16 +149,6 @@ export function GymInterior({ w, h, d }: { w: number; h: number; d: number }) {
     }
     return items;
   }, [courtLength, courtWidth, floorY]);
-  const wallPads = useMemo(() => {
-    const padHeight = 1.95;
-    const padY = floorY + padHeight / 2;
-    return [
-      { p: [0, padY, -d / 2 + 0.17] as Vec3, s: [w, padHeight, 0.34] as Vec3 },
-      { p: [0, padY, d / 2 - 0.17] as Vec3, s: [w, padHeight, 0.34] as Vec3 },
-      { p: [-w / 2 + 0.17, padY, 0] as Vec3, s: [0.34, padHeight, d] as Vec3 },
-      { p: [w / 2 - 0.17, padY, 0] as Vec3, s: [0.34, padHeight, d] as Vec3 },
-    ];
-  }, [d, floorY, h, w]);
   const acousticPanels = useMemo(() => {
     const items: Part[] = [];
     const y = floorY + 4.0;
@@ -227,23 +219,22 @@ export function GymInterior({ w, h, d }: { w: number; h: number; d: number }) {
       </mesh>
 
       {/* tall white walls with dark impact padding around the lower perimeter */}
-      <mesh position={[0, 0, -d / 2 + 0.12]} receiveShadow>
-        <boxGeometry args={[w, h, 0.24]} />
-        <meshStandardMaterial color="#ecebe6" roughness={0.88} />
-      </mesh>
-      <mesh position={[0, 0, d / 2 - 0.12]} receiveShadow>
-        <boxGeometry args={[w, h, 0.24]} />
-        <meshStandardMaterial color="#ecebe6" roughness={0.88} />
-      </mesh>
-      <mesh position={[-w / 2 + 0.12, 0, 0]} receiveShadow>
-        <boxGeometry args={[0.24, h, d]} />
-        <meshStandardMaterial color="#ecebe6" roughness={0.88} />
-      </mesh>
-      <mesh position={[w / 2 - 0.12, 0, 0]} receiveShadow>
-        <boxGeometry args={[0.24, h, d]} />
-        <meshStandardMaterial color="#ecebe6" roughness={0.88} />
-      </mesh>
-      <Instances items={wallPads} color="#444a52" roughness={0.88} />
+      {(["x", "z"] as const).flatMap((axis) => [-1, 1].map((side) => {
+        const opening = portals.find((portal) => portal.axis === axis && portal.side === side);
+        const length = axis === "x" ? d : w;
+        const at: Vec3 = axis === "x" ? [side * (w / 2 - 0.12), floorY, 0] : [0, floorY, side * (d / 2 - 0.12)];
+        return (
+          <group key={`${axis}-${side}`} position={at} rotation-y={axis === "x" ? -Math.PI / 2 : 0}>
+            <InteriorWall width={length} height={h - 0.1} depth={0.24} opening={opening} color="#ecebe6" />
+            <InteriorWall width={length} height={1.95} depth={0.33} opening={opening} color="#444a52" />
+            {opening && (
+              <group position={[opening.offset, 0, 0]}>
+                <GlazedPartition w={opening.width} h={opening.height - 0.08} y={(opening.height + 0.08) / 2} z={0} doors />
+              </group>
+            )}
+          </group>
+        );
+      }))}
       <Instances items={acousticPanels} color="#deded9" roughness={0.9} />
       <Instances items={windows} color="#c9e0e5" roughness={0.24} metalness={0.12} />
 
