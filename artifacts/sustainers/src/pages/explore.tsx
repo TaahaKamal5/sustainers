@@ -482,7 +482,7 @@ export default function ExplorePage() {
                       const mission = missionBySlug[slug];
                       return mission ? (
                         <Link key={slug} href={`/${orgSlug}/donate?mission=${slug}`} className="rounded-full bg-accent px-3 py-2 text-[10px] font-semibold text-accent-foreground md:text-xs">
-                          {tour[tourIdx].missionSlugs.length > 1 ? `Give: ${mission.title}` : "Give"}
+                          Give: {mission.title}
                         </Link>
                       ) : null;
                     })}

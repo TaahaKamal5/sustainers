@@ -110,14 +110,14 @@ const MISSIONS: MissionSeed[] = [
   },
   {
     slug: "cleaning-facility-care",
-    title: "Cleaning",
+    title: "Maintenance",
     campaign: "operating",
-    icon: "Sparkles",
+    icon: "Wrench",
     goal: 40_000,
     raised: 18_000,
-    summary: "A clean, welcoming house of Allah for every visitor.",
+    summary: "Keep shared masjid spaces clean, welcoming, and in good repair.",
     description:
-      "This estimated annual budget supports lobby cleaning, supplies, and upkeep so the masjid stays welcoming for daily prayers and community events.",
+      "This estimated annual budget supports cleaning, supplies, and routine upkeep so shared masjid spaces stay welcoming for daily prayers and community events.",
     impact: [
       "$25 buys a week of cleaning supplies",
       "$100 funds a deep clean after a large event",
@@ -220,11 +220,15 @@ const PREVIOUS_MISSION_TITLES: Record<string, string> = {
   "lighting-electricity": "Electricity",
   "heating-cooling": "Heating (Main Hall)",
   "cooling-main-hall": "Cooling (Main Hall)",
-  "cleaning-facility-care": "Cleaning (Lobby)",
+  "cleaning-facility-care": "Cleaning",
   "security-lobby": "Security (Lobby)",
   "parking-exterior": "Landscaping (Front)",
   "technology-office": "Technology (Office)",
   "general-operations": "General Fund (Door of the Masjid)",
+};
+
+const PREVIOUS_MISSION_TITLE_ALIASES: Record<string, string[]> = {
+  "cleaning-facility-care": ["Cleaning (Lobby)"],
 };
 
 const MISSION_SORT_ORDER: Record<string, number> = {
@@ -943,7 +947,12 @@ async function main() {
         isDemo: true,
         impactStatements: m.impact,
       }).onConflictDoNothing();
-    } else if ([m.title, LEGACY_MISSION_TITLES[m.slug], PREVIOUS_MISSION_TITLES[m.slug]].includes(existing.title)) {
+    } else if ([
+      m.title,
+      LEGACY_MISSION_TITLES[m.slug],
+      PREVIOUS_MISSION_TITLES[m.slug],
+      ...(PREVIOUS_MISSION_TITLE_ALIASES[m.slug] ?? []),
+    ].includes(existing.title)) {
       const sortOrder = MISSION_SORT_ORDER[m.slug] ?? (i + 1) * 10;
       const updateValues = existing.isDemo
         ? {
