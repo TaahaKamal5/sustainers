@@ -35,6 +35,7 @@ interface MissionSeed {
   slug: string;
   title: string;
   campaign: "operating" | "capital";
+  campaignSlug?: string;
   icon: string;
   goal: number;
   raised: number;
@@ -176,6 +177,7 @@ const MISSIONS: MissionSeed[] = [
     slug: "general-operations",
     title: "General Operations",
     campaign: "operating",
+    campaignSlug: "general-operations",
     icon: "Building2",
     goal: 30_000,
     raised: 10_000,
@@ -898,7 +900,7 @@ async function main() {
   const needsSceneUpgrade = org!.sceneLayoutRevision < SCENE_LAYOUT_REVISION;
 
   // ---------- Campaigns ----------
-  const campaignIds: Record<"operating" | "capital", number> = { operating: 0, capital: 0 };
+  const campaignIds: Record<string, number> = {};
   for (const c of [
     {
       slug: "operating-fund",
@@ -906,6 +908,13 @@ async function main() {
       kind: "operating" as const,
       description:
         "The everyday costs of keeping the masjid open: water, power, climate, cleaning, classrooms, grounds, and operations.",
+    },
+    {
+      slug: "general-operations",
+      name: "General Operations",
+      kind: "operating" as const,
+      description:
+        "Flexible support for shared masjid needs that keep the building and community services running.",
     },
     {
       slug: "childrens-playground",
@@ -922,7 +931,9 @@ async function main() {
       .select()
       .from(campaignsTable)
       .where(and(eq(campaignsTable.organizationId, orgId), eq(campaignsTable.slug, c.slug)));
-    campaignIds[c.kind] = row!.id;
+    campaignIds[c.slug] = row!.id;
+    if (c.slug === "operating-fund") campaignIds.operating = row!.id;
+    if (c.slug === "childrens-playground") campaignIds.capital = row!.id;
   }
 
   // ---------- Missions ----------
@@ -935,7 +946,7 @@ async function main() {
     if (!existing) {
       await db.insert(missionsTable).values({
         organizationId: orgId,
-        campaignId: campaignIds[m.campaign],
+        campaignId: campaignIds[m.campaignSlug ?? m.campaign]!,
         slug: m.slug,
         title: m.title,
         summary: m.summary,
@@ -973,6 +984,13 @@ async function main() {
       .where(and(eq(missionsTable.organizationId, orgId), eq(missionsTable.slug, m.slug)));
     missionIds[m.slug] = row!.id;
   }
+
+  await db.update(missionsTable).set({
+    campaignId: campaignIds["general-operations"]!,
+  }).where(and(
+    eq(missionsTable.organizationId, orgId),
+    eq(missionsTable.slug, "general-operations"),
+  ));
 
   for (const retired of RETIRED_MISSIONS) {
     await db.update(missionsTable).set({ isActive: false }).where(and(
