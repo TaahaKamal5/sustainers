@@ -66,6 +66,13 @@ export default function ExplorePage() {
     ? ["heating-cooling", "cooling-main-hall"]
     : room?.missionSlug ? [room.missionSlug] : [];
   const roomMissions = roomMissionSlugs.map((slug) => missionBySlug[slug]).filter(Boolean);
+  const tourStopMissions = tourIdx == null
+    ? []
+    : (tour[tourIdx]?.missionSlugs ?? [])
+        .map((slug) => missionBySlug[slug])
+        .filter((mission) => mission != null);
+  const tourStopRaisedCents = tourStopMissions.reduce((total, mission) => total + mission.raisedCents, 0);
+  const tourStopGoalCents = tourStopMissions.reduce((total, mission) => total + mission.goalCents, 0);
   const sidebarRooms = useMemo(() => {
     const visible = (scene?.rooms ?? []).filter((r) =>
       mode !== "interior" || level == null || floors.find((f) => f.key === r.floorKey)?.level === level,
@@ -467,6 +474,16 @@ export default function ExplorePage() {
                     <p className="mt-2 text-sm leading-relaxed text-white/75">{tour[tourIdx].narration}</p>
                   </motion.div>
                 </AnimatePresence>
+                {tourStopGoalCents > 0 && (
+                  <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3" data-testid="tour-stop-mission-goal">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="text-white/65">{tourStopMissions.length > 1 ? "Combined annual cost" : "Annual cost"}</span>
+                      <span className="font-semibold">{money(tourStopGoalCents)}</span>
+                    </div>
+                    <ProgressBar className="mt-2" raised={tourStopRaisedCents} goal={tourStopGoalCents} tall />
+                    <div className="mt-1.5 text-xs text-white/70">{money(tourStopRaisedCents)} raised toward this annual goal</div>
+                  </div>
+                )}
                 <div className="mt-4 flex items-center gap-2">
                   <button disabled={tourIdx === 0} onClick={() => applyStop(tourIdx - 1)} data-testid="button-tour-prev" className="grid h-9 w-9 place-items-center rounded-full border border-white/15 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
                   <button disabled={tourIdx >= tour.length - 1} onClick={() => applyStop(tourIdx + 1)} data-testid="button-tour-next" className="grid h-9 w-9 place-items-center rounded-full border border-white/15 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>

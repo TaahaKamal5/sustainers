@@ -1,3 +1,4 @@
 - [Vite duplicate React](vite-duplicate-react.md) — "Invalid hook call" on lazy pages = Vite re-optimizing deps; pre-include heavy lazy deps.
 - [R3F DOM overlays](r3f-dom-overlays.md) — avoid Drei `Html` for many dynamic markers; scene-native meshes plus React UI overlays prevent renderer unmount warnings.
 - [IAA rear entrance framing](iaa-exterior-camera-framing.md) — Keep the north/rear sisters’ entrance and minaret visible together outside explorer controls.
+- [PayGood collector package](paygood-collector-package.md) — Official collector versions currently pull blocked Vite 8.2.2; don't bypass the package firewall.
