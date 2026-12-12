@@ -31,6 +31,11 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
   const donateUrl = `${window.location.origin}${BASE}/${state.organizationSlug}/donate?mission=${donationMissionSlug}`;
   const tour = useMemo(() => scene ? buildCampaignTour(scene, operatingMissions) : [], [scene, operatingMissions]);
   const stop = state.tourStopIndex != null ? tour[state.tourStopIndex % Math.max(1, tour.length)] : undefined;
+  const stopMissions = stop?.missionSlugs
+    .map((slug) => operatingMissions.find((candidate) => candidate.slug === slug))
+    .filter((candidate): candidate is Mission => !!candidate) ?? [];
+  const stopRaisedCents = stopMissions.reduce((total, candidate) => total + candidate.raisedCents, 0);
+  const stopGoalCents = stopMissions.reduce((total, candidate) => total + candidate.goalCents, 0);
   const goal: CameraGoal | null = scene && stop ? { key: `live-${stop.id}`, ...tourView(scene, stop) } : null;
   const levelOf = (k: string | null | undefined) => scene?.floors.find((f) => f.key === k)?.level ?? null;
 
@@ -84,7 +89,7 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
               <p className={"mt-[2cqh] max-w-[55cqw] text-[1.6cqw] text-white/70"}>{state.message ?? mission.summary}</p>
               <div className="mt-[4cqh] flex items-baseline gap-[2cqw]">
                 <span className={"font-display text-[5cqw]"}><CountUp value={mission.raisedCents} /></span>
-                <span className={"text-[1.6cqw] text-white/60"}>of {money(mission.goalCents)}</span>
+                <span className={"text-[2.2cqw] text-white/85"}>of annual goal {money(mission.goalCents)}</span>
               </div>
               <div className="mt-[2cqh] h-[1.2cqh] max-w-[55cqw] overflow-hidden rounded-full bg-white/10"><motion.div className="h-full rounded-full bg-[hsl(38_70%_72%)]" initial={{ width: 0 }} animate={{ width: `${pct(mission.raisedCents, mission.goalCents)}%` }} transition={{ duration: 2 }} /></div>
             </div>
@@ -110,11 +115,6 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
               <div className={cn("eyebrow text-amber-200/70", preview && "!text-[8px]")}>{org?.name}</div>
               <h1 className={"mt-[2cqh] text-[8cqw] font-light leading-none"}>{state.headline ?? <>JazakAllahu <em className="text-[hsl(36_74%_68%)]">khayran</em></>}</h1>
               <p className={"mx-auto mt-[3cqh] max-w-[60cqw] text-[1.8cqw] text-white/75"}>{state.message ?? "To every family who gave tonight. The lights stay on because of you."}</p>
-              <div className="mx-auto mt-[5cqh] flex max-w-[80cqw] flex-wrap justify-center gap-[1cqw]">
-                {operatingRecent.slice(0, 12).map((d, i) => (
-                  <motion.span key={d.id} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6 + i * 0.12 }} className={"rounded-full border border-white/15 bg-white/5 px-[1.4cqw] py-[0.6cqh] text-[1.3cqw]"}>{d.displayName}</motion.span>
-                ))}
-              </div>
             </div>
           )}
 
@@ -130,6 +130,17 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
               <div className={cn("eyebrow text-amber-200/70", preview && "!text-[7px]")}>{stop ? `Tour stop ${(state.tourStopIndex ?? 0) + 1} of ${tour.length}` : "The masjid"}</div>
               <h2 className={"mt-[1cqh] text-[3.4cqw] leading-none"}>{stop?.title ?? state.headline ?? scene?.name ?? "Our masjid"}</h2>
               {stop && <p className={"mt-[1.5cqh] text-[1.3cqw] text-white/70"}>{stop.narration}</p>}
+              {stopGoalCents > 0 && (
+                <>
+                  <div className="mt-[1.5cqh] flex items-baseline justify-between gap-3 text-[1.25cqw] text-white/85">
+                    <span>{money(stopRaisedCents)} raised</span>
+                    <span>Annual goal {money(stopGoalCents)}</span>
+                  </div>
+                  <div className="mt-[0.8cqh] h-[0.8cqh] overflow-hidden rounded-full bg-white/10">
+                    <motion.div className="h-full rounded-full bg-[hsl(38_70%_72%)]" initial={{ width: 0 }} animate={{ width: `${pct(stopRaisedCents, stopGoalCents)}%` }} transition={{ duration: 1.5 }} />
+                  </div>
+                </>
+              )}
               {preview && <p className="mt-1 text-[8px] text-white/50">3D scene renders on the display</p>}
             </div>
           )}
@@ -142,7 +153,7 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
         <span className={cn("eyebrow text-white/70", preview && "!text-[7px]")}>Live</span>
       </div>
       <AnimatePresence>
-        {state.showDonorFeed && operatingRecent.length > 0 && (
+        {state.showDonorFeed && state.mode !== "thank_you" && operatingRecent.length > 0 && (
           <motion.div initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }} className={cn("absolute bottom-[4cqh] right-[3cqw] w-[26cqw] space-y-[1cqh]", preview && "bottom-2 right-2")}>
             <AnimatePresence initial={false}>
               {operatingRecent.slice(0, 4).map((d) => (
@@ -157,14 +168,15 @@ export function LiveStage({ state, org, impact, recent = [], missions = [], scen
       </AnimatePresence>
       <AnimatePresence>
         {state.showQrCode && (
-          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={cn("absolute bottom-[4cqh] left-[3cqw] flex items-center gap-[1.5cqw] rounded-[1.4cqw] bg-[hsl(38_45%_94%)] p-[1.2cqw] text-[hsl(218_50%_12%)]", preview && "bottom-2 left-2 p-1")} data-testid="qr-donate">
+          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={cn(
+            "absolute flex items-center gap-[1.5cqw] rounded-[1.4cqw] bg-[hsl(38_45%_94%)] p-[1.2cqw] text-[hsl(218_50%_12%)]",
+            state.mode === "tour"
+              ? preview ? "left-2 top-2 p-1" : "left-[3cqw] top-[4cqh]"
+              : preview ? "bottom-2 left-2 p-1" : "bottom-[4cqh] left-[3cqw]",
+          )} data-testid="qr-donate">
             <QRCodeSVG value={donateUrl} size={preview ? 40 : 180} bgColor="transparent" fgColor="#13284a" level="M" style={{ width: preview ? 40 : "11cqw", height: preview ? 40 : "11cqw" }} />
             {!preview && (
-              <div>
-                <div className="eyebrow text-[hsl(218_30%_40%)]">Scan to give</div>
-                <div className="mt-1 font-display text-[1.8cqw] leading-tight">Point your camera here</div>
-                <div className="mt-1 text-[0.9cqw] text-[hsl(218_20%_40%)]">{donateUrl.replace(/^https?:\/\//, "")}</div>
-              </div>
+              <div className="eyebrow text-[1cqw] text-[hsl(218_30%_40%)]">Scan to give</div>
             )}
           </motion.div>
         )}

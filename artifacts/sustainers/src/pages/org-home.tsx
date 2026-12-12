@@ -26,7 +26,6 @@ export default function OrgHome() {
 
   const impact = impactQ.data;
   const operating = (missionsQ.data ?? []).filter((m) => m.kind === "operating" && m.isActive);
-  const capital = (missionsQ.data ?? []).filter((m) => m.kind === "capital" && m.isActive);
 
   return (
     <Page overlay orgSlug={orgSlug} orgName={org?.shortName}>
@@ -57,7 +56,7 @@ export default function OrgHome() {
 
       {/* FUNDS */}
       <section className="mx-auto max-w-7xl px-5 py-20 md:px-8">
-        <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr]">
+        <div className="max-w-4xl">
           <Reveal>
             <Eyebrow>Operating fund</Eyebrow>
             <h2 className="mt-2 text-3xl md:text-4xl">What it takes to keep the doors open this year</h2>
@@ -76,25 +75,6 @@ export default function OrgHome() {
                 <p className="mt-2 text-xs text-muted-foreground">{money(impact.annualizedRecurringCents)} annualized pledges (not yet received) are not counted in the raised total.</p>
               </div>
             ) : impactQ.isError ? <ErrorState onRetry={() => impactQ.refetch()} /> : <Sk className="mt-8 h-40" />}
-          </Reveal>
-          <Reveal delay={0.1}>
-            <div className="h-full rounded-3xl border border-accent/40 bg-[linear-gradient(160deg,hsl(36_60%_92%),hsl(33_50%_86%))] p-8">
-              <Eyebrow className="!text-[hsl(28_50%_35%)]">Capital project · separate fund</Eyebrow>
-              {capital[0] ? (
-                <>
-                  <h3 className="mt-2 text-3xl">{capital[0].title}</h3>
-                  <p className="mt-2 text-sm text-foreground/70">{capital[0].summary}</p>
-                </>
-              ) : <h3 className="mt-2 text-3xl">Capital campaign</h3>}
-              {impact && (
-                <>
-                  <div className="mt-6 font-display text-5xl"><CountUp value={impact.capital.raisedCents} /></div>
-                  <ProgressBar className="mt-4" tone="accent" tall raised={impact.capital.raisedCents} goal={impact.capital.goalCents} />
-                  <p className="mt-2 text-sm text-foreground/60">of {money(impact.capital.goalCents)} · never combined with the operating fund</p>
-                </>
-              )}
-              {capital[0] && <Link href={`/${orgSlug}/missions/${capital[0].slug}`} className="mt-6 inline-flex items-center gap-2 font-semibold text-[hsl(28_60%_32%)]">See the project <ArrowRight className="h-4 w-4" /></Link>}
-            </div>
           </Reveal>
         </div>
       </section>
