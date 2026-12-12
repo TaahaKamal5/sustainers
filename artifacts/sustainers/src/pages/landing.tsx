@@ -48,9 +48,6 @@ export default function Landing() {
               </motion.span>
             ))}
           </h1>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6, duration: 1 }} className="mt-10 flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-            <p className="max-w-md text-lg text-white/75">See where you give. Experience what you sustain. Walk through your masjid, room by room, and choose what your gift keeps running.</p>
-          </motion.div>
         </div>
       </section>
 
